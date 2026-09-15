@@ -13,10 +13,31 @@
 const path = require('path');
 const crypto = require('crypto');
 const Database = require('better-sqlite3');
+const fs = require('fs'); // Importamos fs completo para facilitar el manejo
 
-const DB_PATH = path.join(__dirname, 'data', 'maryola.db');
-require('fs').mkdirSync(path.join(__dirname, 'data'), { recursive: true });
+// 1. Detectar si el entorno es Railway (producción) o tu PC local
+const ES_PRODUCTION = process.env.RAILWAY_ENVIRONMENT_NAME || process.env.PORT;
 
+// 2. Definir la ruta según el entorno (/app/data es la ruta del disco persistente en Railway)
+const FOLDER_PATH = ES_PRODUCTION 
+  ? '/app/data' 
+  : path.join(__dirname, 'data');
+
+const DB_PATH = path.join(FOLDER_PATH, 'maryola.db');
+
+// 3. Asegurar que la carpeta exista en el disco correspondiente
+fs.mkdirSync(FOLDER_PATH, { recursive: true });
+
+// 4. SCRIPT DE RESPALDO INICIAL (Opcional pero recomendado):
+// Si el archivo en el volumen persistente no existe (primera vez), pero subiste un 
+// archivo 'maryola.db' base en tu GitHub dentro de la carpeta 'data', lo copia al volumen.
+const GITHUB_DB_PATH = path.join(__dirname, 'data', 'maryola.db');
+if (ES_PRODUCTION && !fs.existsSync(DB_PATH) && fs.existsSync(GITHUB_DB_PATH)) {
+  fs.copyFileSync(GITHUB_DB_PATH, DB_PATH);
+  console.log('✔ Base de datos base importada desde el repositorio de GitHub.');
+}
+
+// 5. Conexión nativa a la base de datos persistente
 const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
