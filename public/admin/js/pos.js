@@ -1,0 +1,243 @@
+// public/admin/js/pos.js
+// -----------------------------------------------------------------------------
+// Punto de Venta físico. Cada sesión de POS pertenece a UN punto de venta
+// (Decoarte o Candelería, elegido en index.html), así que sólo muestra el
+// catálogo de ese departamento y cada venta queda etiquetada automáticamente
+// — eso es lo que permite que el cuadre de caja de uno no se mezcle con el
+// del otro. El flujo de cobro NO descuenta stock hasta que el vendedor
+// confirma "Pago recibido"; recién ahí se llama a POST /api/admin/pos/venta.
+// -----------------------------------------------------------------------------
+
+const socket = io();
+const vendedorId = localStorage.getItem('mo_vendedor_id') || null;
+const departamento = localStorage.getItem('mo_departamento') || 'decoarte';
+const NOMBRE_DEPTO = { decoarte: 'Decoarte — Tienda (La Bota)', candeleria: 'Candelería — Atelier' };
+
+document.getElementById('vendedorLabel').textContent = vendedorId
+  ? `Vendedor: ${{1:'Mariola Ramírez',2:'Carla Ramírez',3:'Vendedor Atelier'}[vendedorId] || vendedorId}`
+  : 'Vendedor: —';
+document.getElementById('deptoLabel').textContent = NOMBRE_DEPTO[departamento] || departamento;
+
+let agrupados = {};           // { categoria: [productos] } — sólo del departamento activo
+let productosPorId = new Map();
+const carrito = new Map();    // producto_id -> { producto, cantidad, descuento_unitario, descuento_motivo }
+
+const categoriaGrid = document.getElementById('categoriaGrid');
+const catModal = document.getElementById('catModal');
+const catModalTitulo = document.getElementById('catModalTitulo');
+const catModalGrid = document.getElementById('catModalGrid');
+
+const PALETA_CELDAS = ['cat--a', 'cat--b', 'cat--c', 'cat--d', 'cat--e', 'cat--f'];
+
+async function cargarCatalogo() {
+  const res = await fetch(`/api/productos/agrupados?departamento=${departamento}`);
+  agrupados = await res.json();
+  productosPorId = new Map(Object.values(agrupados).flat().map((p) => [p.id, p]));
+  renderCategorias();
+}
+
+function renderCategorias() {
+  const categorias = Object.keys(agrupados);
+  categoriaGrid.innerHTML = categorias.length ? categorias.map((cat, i) => `
+    <button class="cat-cell ${PALETA_CELDAS[i % PALETA_CELDAS.length]}" data-cat="${cat}">
+      <span class="cat-cell__nombre">${cat}</span>
+      <span class="cat-cell__cantidad">${agrupados[cat].length} productos</span>
+    </button>
+  `).join('') : '<p class="pos-loading">No hay productos activos en este departamento todavía. Agrégalos desde "Productos".</p>';
+
+  categoriaGrid.querySelectorAll('.cat-cell').forEach((btn) => {
+    btn.addEventListener('click', () => abrirCategoria(btn.dataset.cat));
+  });
+}
+
+function abrirCategoria(categoria) {
+  catModalTitulo.textContent = categoria;
+  catModalGrid.innerHTML = (agrupados[categoria] || []).map((p) => `
+    <button class="prod-btn ${p.stock <= 0 ? 'is-agotado' : ''}" data-prod="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>
+      <span class="prod-btn__nombre">${p.nombre}${p.aroma ? ` · ${p.aroma}` : ''}</span>
+      <span class="prod-btn__precio">$${p.precio.toLocaleString('es-CL')}</span>
+      <span class="prod-btn__stock">${p.stock <= 0 ? 'Agotado' : `Stock: ${p.stock}`}</span>
+    </button>
+  `).join('');
+
+  catModalGrid.querySelectorAll('[data-prod]').forEach((btn) => {
+    btn.addEventListener('click', () => { agregar(Number(btn.dataset.prod)); catModal.hidden = true; });
+  });
+
+  catModal.hidden = false;
+}
+document.getElementById('catModalClose').addEventListener('click', () => { catModal.hidden = true; });
+
+// ---------------------------------------------------------------------------
+// Carrito de la caja física (con descuentos por línea)
+// ---------------------------------------------------------------------------
+const posCartItems = document.getElementById('posCartItems');
+const posTotal = document.getElementById('posTotal');
+const cobrarBtn = document.getElementById('cobrarBtn');
+
+function agregar(id) {
+  const producto = productosPorId.get(id);
+  if (!producto || producto.stock <= 0) return;
+  const actual = carrito.get(id) || { producto, cantidad: 0, descuento_unitario: 0, descuento_motivo: '' };
+  if (actual.cantidad >= producto.stock) return;
+  actual.cantidad += 1;
+  carrito.set(id, actual);
+  renderCarrito();
+}
+
+function cambiarCantidad(id, delta) {
+  const item = carrito.get(id);
+  if (!item) return;
+  item.cantidad += delta;
+  if (item.cantidad <= 0) carrito.delete(id);
+  else if (item.cantidad > item.producto.stock) item.cantidad = item.producto.stock;
+  renderCarrito();
+}
+
+function aplicarDescuentoFrasco(id) {
+  const item = carrito.get(id);
+  if (!item) return;
+  const yaAplicado = item.descuento_unitario === item.producto.descuento_frasco && item.descuento_unitario > 0;
+  item.descuento_unitario = yaAplicado ? 0 : item.producto.descuento_frasco;
+  item.descuento_motivo = yaAplicado ? '' : 'Trae su frasco';
+  renderCarrito();
+}
+
+function cambiarDescuentoManual(id, valor) {
+  const item = carrito.get(id);
+  if (!item) return;
+  const monto = Math.max(0, Math.min(Number(valor) || 0, item.producto.precio));
+  item.descuento_unitario = monto;
+  item.descuento_motivo = monto > 0 ? (item.descuento_motivo || 'Descuento manual') : '';
+  renderCarrito();
+}
+
+function renderCarrito() {
+  const items = [...carrito.values()];
+  posCartItems.innerHTML = items.length
+    ? items.map((it) => {
+        const precioFinal = it.producto.precio - it.descuento_unitario;
+        const tieneFrasco = it.producto.descuento_frasco > 0;
+        return `
+        <div class="pos-cart-item pos-cart-item--full">
+          <div class="pos-cart-item__linea">
+            <span class="pos-cart-item__nombre">${it.producto.nombre}${it.producto.aroma ? ` · ${it.producto.aroma}` : ''}</span>
+            <div class="cart-item__qty">
+              <button data-dec="${it.producto.id}">−</button>
+              <span>${it.cantidad}</span>
+              <button data-inc="${it.producto.id}">+</button>
+            </div>
+            <span class="pos-cart-item__precio">$${(precioFinal * it.cantidad).toLocaleString('es-CL')}</span>
+          </div>
+          <div class="pos-cart-item__descuento">
+            ${tieneFrasco ? `<button class="chip-desc ${it.descuento_unitario === it.producto.descuento_frasco ? 'is-active' : ''}" data-frasco="${it.producto.id}">Trae su frasco (−$${it.producto.descuento_frasco.toLocaleString('es-CL')})</button>` : ''}
+            <label class="desc-manual">Descuento por unidad
+              <input type="number" min="0" max="${it.producto.precio}" step="10" value="${it.descuento_unitario}" data-desc="${it.producto.id}">
+            </label>
+          </div>
+        </div>`;
+      }).join('')
+    : '<p class="cart-empty">Toca una categoría y luego un producto para comenzar.</p>';
+
+  const total = items.reduce((acc, it) => acc + (it.producto.precio - it.descuento_unitario) * it.cantidad, 0);
+  posTotal.textContent = `$${total.toLocaleString('es-CL')}`;
+  cobrarBtn.disabled = items.length === 0;
+
+  posCartItems.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(Number(b.dataset.inc), 1)));
+  posCartItems.querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(Number(b.dataset.dec), -1)));
+  posCartItems.querySelectorAll('[data-frasco]').forEach((b) => b.addEventListener('click', () => aplicarDescuentoFrasco(Number(b.dataset.frasco))));
+  posCartItems.querySelectorAll('[data-desc]').forEach((inp) => inp.addEventListener('change', () => cambiarDescuentoManual(Number(inp.dataset.desc), inp.value)));
+}
+
+// ---------------------------------------------------------------------------
+// Cobro
+// ---------------------------------------------------------------------------
+const cobrarModal = document.getElementById('cobrarModal');
+const montoExacto = document.getElementById('montoExacto');
+const cobrarConfirmar = document.getElementById('cobrarConfirmar');
+const cobrarResult = document.getElementById('cobrarResult');
+
+cobrarBtn.addEventListener('click', () => {
+  const total = [...carrito.values()].reduce((acc, it) => acc + (it.producto.precio - it.descuento_unitario) * it.cantidad, 0);
+  montoExacto.textContent = `$${total.toLocaleString('es-CL')}`;
+  cobrarResult.hidden = true;
+  cobrarConfirmar.disabled = false;
+  cobrarModal.hidden = false;
+});
+document.getElementById('cobrarCancelar').addEventListener('click', () => { cobrarModal.hidden = true; });
+
+cobrarConfirmar.addEventListener('click', async () => {
+  const metodo_pago = document.querySelector('input[name="metodo_pago_pos"]:checked').value;
+  const items = [...carrito.values()].map((it) => ({
+    producto_id: it.producto.id,
+    cantidad: it.cantidad,
+    descuento_unitario: it.descuento_unitario,
+    descuento_motivo: it.descuento_motivo,
+  }));
+
+  cobrarConfirmar.disabled = true;
+  try {
+    const res = await fetch('/api/admin/pos/venta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, metodo_pago, vendedor_id: vendedorId, departamento }),
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      cobrarResult.hidden = false;
+      cobrarResult.className = 'pay-result error';
+      cobrarResult.textContent = data.error || 'No se pudo registrar la venta.';
+      cobrarConfirmar.disabled = false;
+      return;
+    }
+
+    cobrarResult.hidden = false;
+    cobrarResult.className = 'pay-result ok';
+    cobrarResult.textContent = `Venta #${data.venta.id} registrada correctamente.`;
+    carrito.clear();
+    renderCarrito();
+    setTimeout(() => { cobrarModal.hidden = true; }, 1200);
+  } catch (err) {
+    cobrarResult.hidden = false;
+    cobrarResult.className = 'pay-result error';
+    cobrarResult.textContent = 'Error de conexión con el servidor.';
+    cobrarConfirmar.disabled = false;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Lector de código de barras (ver js/scanner.js)
+// ---------------------------------------------------------------------------
+window.onCodigoEscaneado = async function (codigo) {
+  try {
+    const res = await fetch(`/api/productos/codigo/${encodeURIComponent(codigo)}`);
+    if (!res.ok) return;
+    const producto = await res.json();
+    if (producto.departamento !== departamento) return; // fuera del punto de venta activo
+    productosPorId.set(producto.id, producto);
+    agregar(producto.id);
+  } catch (err) {
+    console.warn('No se pudo resolver el código escaneado:', err);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Tiempo real
+// ---------------------------------------------------------------------------
+socket.on('productos:actualizados', (cambios) => {
+  for (const { id, stock } of cambios) {
+    const p = productosPorId.get(id);
+    if (p) p.stock = stock;
+    for (const cat of Object.keys(agrupados)) {
+      const prod = agrupados[cat].find((x) => x.id === id);
+      if (prod) prod.stock = stock;
+    }
+  }
+  if (!catModal.hidden) abrirCategoria(catModalTitulo.textContent);
+});
+
+// Un producto nuevo/editado/eliminado desde "Productos" -> recarga catálogo completo
+socket.on('catalogo:actualizado', cargarCatalogo);
+
+cargarCatalogo();

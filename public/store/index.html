@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tienda Mar y Ola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/store.css">
+</head>
+<body>
+
+<header class="store-header">
+  <a href="/" class="brand__mark">Mar<span class="brand__wave">~</span>Ola</a>
+  <div class="store-header__tabs" id="tabsDepartamento">
+    <button class="tab is-active" data-departamento="">Todo</button>
+    <button class="tab" data-departamento="decoarte">Decoarte</button>
+    <button class="tab" data-departamento="candeleria">Candelería</button>
+  </div>
+  <button class="cart-toggle" id="cartToggle">
+    Carrito <span class="cart-count" id="cartCount">0</span>
+  </button>
+</header>
+
+<main class="store-main">
+  <div class="store-status" id="storeStatus" hidden>Actualizando stock en vivo…</div>
+  <div class="product-grid" id="productGrid" aria-live="polite"></div>
+</main>
+
+<aside class="cart-drawer" id="cartDrawer">
+  <div class="cart-drawer__header">
+    <h2>Tu carrito</h2>
+    <button id="cartClose" aria-label="Cerrar carrito">✕</button>
+  </div>
+  <div class="cart-drawer__items" id="cartItems"></div>
+  <div class="cart-drawer__footer">
+    <div class="cart-total">
+      <span>Total</span>
+      <strong id="cartTotal">$0</strong>
+    </div>
+    <button class="btn btn--primary btn--block" id="checkoutBtn" disabled>Ir a pagar</button>
+  </div>
+</aside>
+<div class="cart-overlay" id="cartOverlay"></div>
+
+<!-- Modal de pago simulado (Mercado Pago / Webpay) -->
+<div class="pay-modal" id="payModal" hidden>
+  <div class="pay-modal__box">
+    <h2>Confirmar pago</h2>
+    <p class="pay-modal__total">Total a pagar: <strong id="payTotal">$0</strong></p>
+
+    <div class="pay-methods">
+      <label class="pay-method">
+        <input type="radio" name="metodo_pago" value="mercadopago" checked>
+        Mercado Pago
+      </label>
+      <label class="pay-method">
+        <input type="radio" name="metodo_pago" value="efectivo_transferencia">
+        Transferencia bancaria
+      </label>
+    </div>
+
+    <div id="payLoading" class="pay-loading" hidden>
+      <div class="spinner"></div>
+      <p>Procesando pago con la pasarela…</p>
+    </div>
+
+    <div id="payResult" class="pay-result" hidden></div>
+
+    <div class="pay-modal__actions">
+      <button class="btn btn--ghost" id="payCancel">Cancelar</button>
+      <button class="btn btn--primary" id="payConfirm">Pagar ahora</button>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="js/store.js"></script>
+</body>
+</html>

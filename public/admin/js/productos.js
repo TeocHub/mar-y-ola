@@ -1,0 +1,204 @@
+// public/admin/js/productos.js
+// -----------------------------------------------------------------------------
+// CRUD de productos desde la interfaz, sin tocar código ni la base de datos a
+// mano. Pensado también para cargar el inventario real por primera vez: el
+// campo "Stock" de la tabla se guarda apenas cambias el número (blur/Enter),
+// ideal para hacer un recuento rápido producto por producto.
+// -----------------------------------------------------------------------------
+
+const socket = io();
+let productos = [];
+
+const form = document.getElementById('productoForm');
+const formTitulo = document.getElementById('formTitulo');
+const formMsg = document.getElementById('formMsg');
+const btnCancelarEdicion = document.getElementById('btnCancelarEdicion');
+
+const campos = {
+  id: document.getElementById('productoId'),
+  nombre: document.getElementById('pNombre'),
+  departamento: document.getElementById('pDepartamento'),
+  categoria: document.getElementById('pCategoria'),
+  aroma: document.getElementById('pAroma'),
+  precio: document.getElementById('pPrecio'),
+  stock: document.getElementById('pStock'),
+  descuento_frasco: document.getElementById('pDescuentoFrasco'),
+  codigo_barras: document.getElementById('pCodigoBarras'),
+  imagen_url: document.getElementById('pImagen'),
+  descripcion: document.getElementById('pDescripcion'),
+};
+
+async function cargarProductos() {
+  const res = await fetch('/api/admin/productos');
+  productos = await res.json();
+  actualizarDatalistCategorias();
+  renderTabla();
+}
+
+function actualizarDatalistCategorias() {
+  const categorias = [...new Set(productos.map((p) => p.categoria))].sort();
+  document.getElementById('categoriasExistentes').innerHTML = categorias.map((c) => `<option value="${c}">`).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Tabla + filtros
+// ---------------------------------------------------------------------------
+const buscador = document.getElementById('buscador');
+const filtroDepto = document.getElementById('filtroDepto');
+const verInactivos = document.getElementById('verInactivos');
+[buscador, filtroDepto, verInactivos].forEach((el) => el.addEventListener('input', renderTabla));
+
+function renderTabla() {
+  const texto = buscador.value.trim().toLowerCase();
+  const depto = filtroDepto.value;
+  const incluirInactivos = verInactivos.checked;
+
+  const filtrados = productos.filter((p) => {
+    if (!incluirInactivos && !p.activo) return false;
+    if (depto && p.departamento !== depto) return false;
+    if (texto && !`${p.nombre} ${p.aroma}`.toLowerCase().includes(texto)) return false;
+    return true;
+  });
+
+  const body = document.getElementById('productosBody');
+  body.innerHTML = filtrados.length ? filtrados.map(filaHTML).join('') : '<tr><td colspan="8">Sin resultados.</td></tr>';
+
+  body.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => cargarEnFormulario(Number(b.dataset.editar))));
+  body.querySelectorAll('[data-baja]').forEach((b) => b.addEventListener('click', () => darDeBaja(Number(b.dataset.baja))));
+  body.querySelectorAll('[data-reactivar]').forEach((b) => b.addEventListener('click', () => reactivar(Number(b.dataset.reactivar))));
+  body.querySelectorAll('[data-stock]').forEach((inp) => {
+    inp.addEventListener('change', () => guardarStockRapido(Number(inp.dataset.stock), inp));
+  });
+}
+
+function filaHTML(p) {
+  return `
+    <tr class="${p.activo ? '' : 'row--inactivo'}">
+      <td>${p.nombre}</td>
+      <td>${p.departamento === 'decoarte' ? 'Decoarte' : 'Candelería'}</td>
+      <td>${p.categoria}</td>
+      <td>${p.aroma || '—'}</td>
+      <td>$${p.precio.toLocaleString('es-CL')}</td>
+      <td>${p.descuento_frasco > 0 ? `−$${p.descuento_frasco.toLocaleString('es-CL')}` : '—'}</td>
+      <td><input type="number" min="0" class="stock-rapido" value="${p.stock}" data-stock="${p.id}" ${p.activo ? '' : 'disabled'}></td>
+      <td class="prod-acciones">
+        <button data-editar="${p.id}" title="Editar">Editar</button>
+        ${p.activo
+          ? `<button data-baja="${p.id}" class="btn-baja" title="Desactivar">Desactivar</button>`
+          : `<button data-reactivar="${p.id}" class="btn-reactivar" title="Reactivar">Reactivar</button>`}
+      </td>
+    </tr>`;
+}
+
+async function guardarStockRapido(id, input) {
+  const stock = Number(input.value);
+  if (!Number.isInteger(stock) || stock < 0) { input.value = productos.find((p) => p.id === id).stock; return; }
+
+  const res = await fetch(`/api/admin/productos/${id}/stock`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stock }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    const p = productos.find((prod) => prod.id === id);
+    if (p) p.stock = stock;
+    input.style.background = '#E4F0E7';
+    setTimeout(() => { input.style.background = ''; }, 800);
+  }
+}
+
+async function darDeBaja(id) {
+  if (!confirm('¿Desactivar este producto? Ya no aparecerá en la tienda ni en el POS, pero sus ventas históricas se conservan.')) return;
+  await fetch(`/api/admin/productos/${id}`, { method: 'DELETE' });
+  await cargarProductos();
+}
+
+async function reactivar(id) {
+  const p = productos.find((prod) => prod.id === id);
+  await fetch(`/api/admin/productos/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...p, activo: true }),
+  });
+  await cargarProductos();
+}
+
+// ---------------------------------------------------------------------------
+// Formulario (crear / editar)
+// ---------------------------------------------------------------------------
+function cargarEnFormulario(id) {
+  const p = productos.find((prod) => prod.id === id);
+  if (!p) return;
+  campos.id.value = p.id;
+  campos.nombre.value = p.nombre;
+  campos.departamento.value = p.departamento;
+  campos.categoria.value = p.categoria;
+  campos.aroma.value = p.aroma || '';
+  campos.precio.value = p.precio;
+  campos.stock.value = p.stock;
+  campos.descuento_frasco.value = p.descuento_frasco || 0;
+  campos.codigo_barras.value = p.codigo_barras || '';
+  campos.imagen_url.value = p.imagen_url || '';
+  campos.descripcion.value = p.descripcion || '';
+
+  formTitulo.textContent = `Editando: ${p.nombre}`;
+  btnCancelarEdicion.hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function limpiarFormulario() {
+  form.reset();
+  campos.id.value = '';
+  formTitulo.textContent = 'Agregar producto nuevo';
+  btnCancelarEdicion.hidden = true;
+  formMsg.textContent = '';
+  formMsg.className = 'prod-form__msg';
+}
+btnCancelarEdicion.addEventListener('click', limpiarFormulario);
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    nombre: campos.nombre.value.trim(),
+    departamento: campos.departamento.value,
+    categoria: campos.categoria.value.trim(),
+    aroma: campos.aroma.value.trim(),
+    precio: Number(campos.precio.value),
+    stock: Number(campos.stock.value),
+    descuento_frasco: Number(campos.descuento_frasco.value || 0),
+    codigo_barras: campos.codigo_barras.value.trim() || null,
+    imagen_url: campos.imagen_url.value.trim(),
+    descripcion: campos.descripcion.value.trim(),
+  };
+
+  const id = campos.id.value;
+  const url = id ? `/api/admin/productos/${id}` : '/api/admin/productos';
+  const method = id ? 'PUT' : 'POST';
+
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      formMsg.textContent = data.error || 'No se pudo guardar el producto.';
+      formMsg.className = 'prod-form__msg prod-form__msg--error';
+      return;
+    }
+    formMsg.textContent = id ? 'Producto actualizado.' : 'Producto agregado.';
+    formMsg.className = 'prod-form__msg prod-form__msg--ok';
+    limpiarFormulario();
+    await cargarProductos();
+  } catch (err) {
+    formMsg.textContent = 'Error de conexión con el servidor.';
+    formMsg.className = 'prod-form__msg prod-form__msg--error';
+  }
+});
+
+socket.on('catalogo:actualizado', cargarProductos);
+socket.on('productos:actualizados', cargarProductos);
+
+cargarProductos();
