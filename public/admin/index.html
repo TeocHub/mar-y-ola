@@ -33,16 +33,18 @@
       <button id="irPos" class="btn btn--primary btn--block">Abrir Punto de Venta</button>
       <button id="irDashboard" class="btn btn--ghost btn--block">Panel del dueño (cuadre de caja)</button>
       <button id="irProductos" class="btn btn--ghost btn--block">Gestionar productos e inventario</button>
+      <button id="irClientes" class="btn btn--ghost btn--block">Socios y clientes</button>
+      <button id="irDescuentos" class="btn btn--ghost btn--block">Códigos de descuento</button>
       <button id="irReportes" class="btn btn--ghost btn--block">Reportes y proyecciones</button>
     </div>
 
     <p class="gate__note">
-      Nota: esta pantalla identifica al vendedor de turno para las boletas del POS.
-      El control de acceso real (contraseña por rol) queda listo para conectarse
-      contra la tabla <code>usuarios</code> en <code>database.js</code>.
+      Esta pantalla identifica al vendedor de turno para las boletas del POS.
+      Tu sesión de equipo ya está protegida con usuario y contraseña.
     </p>
   </div>
 
+<script src="js/session.js"></script>
 <script>
   function guardarSeleccion() {
     localStorage.setItem('mo_vendedor_id', document.getElementById('vendedorSelect').value);
@@ -57,6 +59,12 @@
   });
   document.getElementById('irProductos').addEventListener('click', () => {
     window.location.href = 'productos.html';
+  });
+  document.getElementById('irClientes').addEventListener('click', () => {
+    window.location.href = 'clientes.html';
+  });
+  document.getElementById('irDescuentos').addEventListener('click', () => {
+    window.location.href = 'descuentos.html';
   });
   document.getElementById('irReportes').addEventListener('click', () => {
     window.location.href = 'reportes.html';

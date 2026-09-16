@@ -11,11 +11,33 @@
 // -----------------------------------------------------------------------------
 
 const path = require('path');
-const crypto = require('crypto');
+const fs = require('fs');
 const Database = require('better-sqlite3');
+const { hashPassword } = require('./lib/auth');
 
-const DB_PATH = path.join(__dirname, 'data', 'maryola.db');
-require('fs').mkdirSync(path.join(__dirname, 'data'), { recursive: true });
+// ---------------------------------------------------------------------------
+// UBICACIÓN DEL ARCHIVO .db — detecta si corre en un hosting con disco
+// persistente (Railway, Render con disk, etc.) o en tu PC local.
+// - Local: guarda en ./data/maryola.db (junto al código).
+// - Producción (Railway): guarda en /app/data, que es donde se monta el
+//   Volume persistente — así los datos sobreviven a cada redeploy.
+// Si tu proveedor usa otra ruta de disco persistente, cámbiala sólo aquí.
+// ---------------------------------------------------------------------------
+const ES_PRODUCCION = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RENDER || process.env.PRODUCTION_DATA_DIR);
+const FOLDER_PATH = process.env.PRODUCTION_DATA_DIR
+  ? process.env.PRODUCTION_DATA_DIR
+  : (ES_PRODUCCION ? '/app/data' : path.join(__dirname, 'data'));
+
+const DB_PATH = path.join(FOLDER_PATH, 'maryola.db');
+fs.mkdirSync(FOLDER_PATH, { recursive: true });
+
+// Respaldo inicial: si el volumen persistente está vacío (primer deploy) pero
+// el repo trae una data/maryola.db de referencia, se copia una sola vez.
+const DB_BASE_EN_REPO = path.join(__dirname, 'data', 'maryola.db');
+if (ES_PRODUCCION && !fs.existsSync(DB_PATH) && fs.existsSync(DB_BASE_EN_REPO)) {
+  fs.copyFileSync(DB_BASE_EN_REPO, DB_PATH);
+  console.log('✔ Base de datos base importada desde el repositorio.');
+}
 
 const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
@@ -35,6 +57,60 @@ db.exec(`
     creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
 
+  -- Clientes de la tienda online (cuenta propia, separada de "usuarios" del
+  -- equipo). Sólo un cliente CON cuenta acumula puntos.
+  CREATE TABLE IF NOT EXISTS clientes (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre        TEXT NOT NULL,
+    email         TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    rut           TEXT UNIQUE,             -- para identificarlo en el POS físico
+    telefono      TEXT DEFAULT '',
+    direccion     TEXT DEFAULT '',
+    comuna        TEXT DEFAULT '',
+    puntos        INTEGER NOT NULL DEFAULT 0,
+    activo        INTEGER NOT NULL DEFAULT 1,
+    creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS puntos_movimientos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente_id  INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    venta_id    INTEGER REFERENCES ventas(id),
+    puntos      INTEGER NOT NULL,          -- positivo = ganados, negativo = canjeados
+    motivo      TEXT DEFAULT '',
+    fecha       TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS codigos_descuento (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    codigo           TEXT UNIQUE NOT NULL,
+    tipo             TEXT NOT NULL CHECK (tipo IN ('porcentaje','monto_fijo')),
+    valor            INTEGER NOT NULL,     -- % (0-100) o CLP según 'tipo'
+    usos_maximos     INTEGER,              -- NULL = ilimitado
+    usos_actuales    INTEGER NOT NULL DEFAULT 0,
+    vigente_desde    TEXT,                 -- YYYY-MM-DD, NULL = sin inicio
+    vigente_hasta    TEXT,                 -- YYYY-MM-DD, NULL = sin fin
+    activo           INTEGER NOT NULL DEFAULT 1,
+    creado_en        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+
+  -- Etiquetas = las categorías "de verdad" que usa la tienda para filtrar
+  -- (Pet Lover, Tentaciones, Palma, Soya...), independientes de la
+  -- categoría/departamento interno que ya usa el POS para organizarse.
+  -- Un producto puede tener varias etiquetas a la vez.
+  CREATE TABLE IF NOT EXISTS etiquetas (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre  TEXT UNIQUE NOT NULL,
+    tipo    TEXT NOT NULL DEFAULT 'coleccion' CHECK (tipo IN ('material','coleccion'))
+  );
+
+  CREATE TABLE IF NOT EXISTS producto_etiquetas (
+    producto_id  INTEGER NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+    etiqueta_id  INTEGER NOT NULL REFERENCES etiquetas(id) ON DELETE CASCADE,
+    PRIMARY KEY (producto_id, etiqueta_id)
+  );
+
   CREATE TABLE IF NOT EXISTS productos (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     codigo_barras    TEXT UNIQUE,
@@ -42,7 +118,7 @@ db.exec(`
     descripcion      TEXT DEFAULT '',
     precio           INTEGER NOT NULL,           -- CLP, sin decimales
     stock            INTEGER NOT NULL DEFAULT 0,
-    categoria        TEXT NOT NULL,              -- ej: "Velas de Postre"
+    categoria        TEXT NOT NULL,              -- ej: "Velas de Postre" (organización interna/POS)
     departamento     TEXT NOT NULL CHECK (departamento IN ('decoarte','candeleria')),
     aroma            TEXT DEFAULT '',            -- ej: "Vainilla Bourbon" — para seguimiento de aromas
     descuento_frasco INTEGER NOT NULL DEFAULT 0, -- descuento CLP por unidad si el cliente trae su propio envase
@@ -64,16 +140,23 @@ db.exec(`
   );
 
   CREATE TABLE IF NOT EXISTS ventas (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha         TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-    total         INTEGER NOT NULL,
-    metodo_pago   TEXT NOT NULL CHECK (metodo_pago IN ('mercadopago','efectivo_transferencia')),
-    tipo          TEXT NOT NULL CHECK (tipo IN ('online','fisica')),
-    canal         TEXT NOT NULL CHECK (canal IN ('store','admin')),
-    departamento  TEXT CHECK (departamento IN ('decoarte','candeleria')), -- obligatorio para ventas físicas; NULL en ventas online (catálogo mixto)
-    vendedor_id   INTEGER REFERENCES usuarios(id),
-    cierre_id     INTEGER REFERENCES cierres_caja(id), -- NULL = todavía no incluida en un cierre de caja
-    estado        TEXT NOT NULL DEFAULT 'pagada' CHECK (estado IN ('pagada','anulada'))
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha                   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    total                   INTEGER NOT NULL,
+    metodo_pago             TEXT NOT NULL CHECK (metodo_pago IN ('mercadopago','efectivo_transferencia')),
+    tipo                    TEXT NOT NULL CHECK (tipo IN ('online','fisica')),
+    canal                   TEXT NOT NULL CHECK (canal IN ('store','admin')),
+    departamento            TEXT CHECK (departamento IN ('decoarte','candeleria')), -- obligatorio en ventas físicas; NULL en online (catálogo mixto)
+    vendedor_id             INTEGER REFERENCES usuarios(id),
+    cierre_id               INTEGER REFERENCES cierres_caja(id), -- NULL = todavía no incluida en un cierre de caja
+    cliente_id              INTEGER REFERENCES clientes(id),     -- NULL = compra como invitado, sin puntos
+    codigo_descuento_id     INTEGER REFERENCES codigos_descuento(id),
+    descuento_codigo_monto  INTEGER NOT NULL DEFAULT 0,
+    metodo_entrega          TEXT CHECK (metodo_entrega IN ('retiro','despacho')),
+    direccion_entrega       TEXT DEFAULT '',
+    comuna_entrega          TEXT DEFAULT '',
+    telefono_contacto       TEXT DEFAULT '',
+    estado                  TEXT NOT NULL DEFAULT 'pagada' CHECK (estado IN ('pagada','anulada'))
   );
 
   CREATE TABLE IF NOT EXISTS venta_items (
@@ -106,8 +189,15 @@ function migrarColumna(tabla, columna, definicionSQL) {
 
 migrarColumna('productos', 'aroma', "TEXT DEFAULT ''");
 migrarColumna('productos', 'descuento_frasco', 'INTEGER NOT NULL DEFAULT 0');
-migrarColumna('ventas', 'departamento', "TEXT");
+migrarColumna('ventas', 'departamento', 'TEXT');
 migrarColumna('ventas', 'cierre_id', 'INTEGER REFERENCES cierres_caja(id)');
+migrarColumna('ventas', 'cliente_id', 'INTEGER REFERENCES clientes(id)');
+migrarColumna('ventas', 'codigo_descuento_id', 'INTEGER REFERENCES codigos_descuento(id)');
+migrarColumna('ventas', 'descuento_codigo_monto', 'INTEGER NOT NULL DEFAULT 0');
+migrarColumna('ventas', 'metodo_entrega', 'TEXT');
+migrarColumna('ventas', 'direccion_entrega', "TEXT DEFAULT ''");
+migrarColumna('ventas', 'comuna_entrega', "TEXT DEFAULT ''");
+migrarColumna('ventas', 'telefono_contacto', "TEXT DEFAULT ''");
 migrarColumna('venta_items', 'aroma', "TEXT DEFAULT ''");
 migrarColumna('venta_items', 'descuento_unitario', 'INTEGER NOT NULL DEFAULT 0');
 migrarColumna('venta_items', 'descuento_motivo', "TEXT DEFAULT ''");
@@ -122,18 +212,14 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ventas_fecha ON ventas(fecha);
   CREATE INDEX IF NOT EXISTS idx_ventas_departamento ON ventas(departamento);
   CREATE INDEX IF NOT EXISTS idx_ventas_cierre ON ventas(cierre_id);
+  CREATE INDEX IF NOT EXISTS idx_ventas_cliente ON ventas(cliente_id);
+  CREATE INDEX IF NOT EXISTS idx_clientes_rut ON clientes(rut);
 `);
 
 // ---------------------------------------------------------------------------
 // SEED (sólo si la tabla productos está vacía, para no duplicar datos en cada
 // reinicio del servidor)
 // ---------------------------------------------------------------------------
-function hashPassword(plain) {
-  // Hash simple con salt fijo por entorno de demo. Para producción real,
-  // reemplazar por bcrypt/argon2 antes de salir del servidor local.
-  return crypto.createHash('sha256').update(plain).digest('hex');
-}
-
 const yaHayProductos = db.prepare('SELECT COUNT(*) AS n FROM productos').get().n > 0;
 
 if (!yaHayProductos) {
@@ -144,9 +230,12 @@ if (!yaHayProductos) {
     INSERT INTO productos (codigo_barras, nombre, descripcion, precio, stock, categoria, departamento, aroma, descuento_frasco, imagen_url)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const insertEtiqueta = db.prepare('INSERT INTO etiquetas (nombre, tipo) VALUES (?, ?)');
+  const vincularEtiqueta = db.prepare('INSERT OR IGNORE INTO producto_etiquetas (producto_id, etiqueta_id) VALUES (?, ?)');
 
   const seedTx = db.transaction(() => {
-    // Usuarios de prueba
+    // Usuarios de prueba (equipo Mar y Ola) — CAMBIAR ESTAS CONTRASEÑAS antes
+    // de usar el sistema con clientes reales.
     insertUsuario.run('Mariola Ramírez', 'mariola@maryola.cl', hashPassword('decoarte2026'), 'admin');
     insertUsuario.run('Carla Ramírez', 'carla@maryola.cl', hashPassword('candeleria2026'), 'admin');
     insertUsuario.run('Vendedor Atelier', 'vendedor@maryola.cl', hashPassword('atelier2026'), 'vendedor');
@@ -176,15 +265,50 @@ if (!yaHayProductos) {
       ['7801234600035', 'Fragancia Vainilla Bourbon 30ml', 'Esencia concentrada para velas', 4990, 18, 'Insumos de Velas', 'candeleria', 'Vainilla Bourbon', 0],
       ['7801234600042', 'Molde Silicona Cupcake', 'Molde reutilizable para velas de postre', 5990, 12, 'Moldes', 'candeleria', '', 0],
       ['7801234600059', 'Kit Iniciación Candelería', 'Kit completo para primer taller en casa', 24990, 7, 'Kits', 'candeleria', '', 0],
-      ['7801234600066', 'Cupo Taller Sábado — Velas de Postre', 'Cupo para taller presencial en el Atelier', 19990, 8, 'Talleres', 'candeleria', '', 0],
-      ['7801234600073', 'Cupo Taller Sábado — Iniciación', 'Cupo para taller presencial en el Atelier', 17990, 8, 'Talleres', 'candeleria', '', 0],
+      // Talleres en 3 niveles — mismo producto "tipo", nivel indicado en el nombre.
+      ['7801234600066', 'Taller Sábado — Nivel Básico', 'Primer acercamiento a la candelería: fundamentos, materiales y tu primera vela.', 17990, 8, 'Talleres', 'candeleria', '', 0],
+      ['7801234600073', 'Taller Sábado — Nivel Intermedio', 'Para quienes ya vertieron su primera vela: nuevas técnicas y mayor personalización.', 21990, 8, 'Talleres', 'candeleria', '', 0],
+      ['7801234600090', 'Taller Sábado — Nivel Avanzado', 'Técnicas más elaboradas para llevar tus creaciones al siguiente nivel.', 25990, 6, 'Talleres', 'candeleria', '', 0],
     ];
 
     for (const p of [...decoarte, ...candeleria]) insertProducto.run(...p, '');
+
+    // --- Etiquetas: las categorías de la tienda (recuadros del wireframe) -----
+    const materiales = ['Palma', 'Soya', 'Ceras', 'Aromas'];
+    const colecciones = ['Cursos', 'Todas las Velas', 'Pet Lover', 'Tentaciones', 'Hora del Brindis', 'Ecológicas', 'Deluxe', 'Figuras'];
+    const idsEtiqueta = {};
+    for (const nombre of materiales) idsEtiqueta[nombre] = insertEtiqueta.run(nombre, 'material').lastInsertRowid;
+    for (const nombre of colecciones) idsEtiqueta[nombre] = insertEtiqueta.run(nombre, 'coleccion').lastInsertRowid;
+
+    // Enlaces de ejemplo, sólo para que las categorías no aparezcan vacías en
+    // la primera prueba — ajústalos libremente desde "Productos" en el admin.
+    const idPorNombre = (nombre) => db.prepare('SELECT id FROM productos WHERE nombre = ?').get(nombre)?.id;
+    const enlazar = (nombreProducto, ...nombresEtiqueta) => {
+      const pid = idPorNombre(nombreProducto);
+      if (!pid) return;
+      for (const et of nombresEtiqueta) if (idsEtiqueta[et]) vincularEtiqueta.run(pid, idsEtiqueta[et]);
+    };
+    enlazar('Vela Cupcake Vainilla', 'Tentaciones', 'Todas las Velas');
+    enlazar('Vela Torta de Frutilla', 'Tentaciones', 'Todas las Velas');
+    enlazar('Vela Macaron Trío', 'Tentaciones', 'Todas las Velas');
+    enlazar('Vela Cera de Palma — Vainilla', 'Ecológicas', 'Palma', 'Todas las Velas');
+    enlazar('Vela Cera de Palma — Sándalo', 'Ecológicas', 'Palma', 'Todas las Velas');
+    enlazar('Vela Cera de Palma — Flor de Naranjo', 'Ecológicas', 'Palma', 'Todas las Velas');
+    enlazar('Vela Escultural Ola', 'Deluxe', 'Todas las Velas');
+    enlazar('Cera de Soya 1kg', 'Soya');
+    enlazar('Taller Sábado — Nivel Básico', 'Cursos');
+    enlazar('Taller Sábado — Nivel Intermedio', 'Cursos');
+    enlazar('Taller Sábado — Nivel Avanzado', 'Cursos');
+
+    // Código de descuento de ejemplo, para probar el flujo de checkout/POS.
+    db.prepare(`
+      INSERT INTO codigos_descuento (codigo, tipo, valor, usos_maximos, activo)
+      VALUES ('BIENVENIDA10', 'porcentaje', 10, NULL, 1)
+    `).run();
   });
 
   seedTx();
-  console.log('✔ Base de datos inicializada con datos de prueba (usuarios + productos).');
+  console.log('✔ Base de datos inicializada con datos de prueba (usuarios, productos, etiquetas).');
 }
 
-module.exports = { db, hashPassword };
+module.exports = { db };

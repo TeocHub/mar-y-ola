@@ -156,15 +156,81 @@ const cobrarModal = document.getElementById('cobrarModal');
 const montoExacto = document.getElementById('montoExacto');
 const cobrarConfirmar = document.getElementById('cobrarConfirmar');
 const cobrarResult = document.getElementById('cobrarResult');
+const posRutMsg = document.getElementById('posRutMsg');
+const posCodigoMsg = document.getElementById('posCodigoMsg');
+
+let socioEncontrado = null;   // { id, nombre, puntos }
+let codigoAplicado = null;    // { codigo, monto }
+
+function subtotalCarrito() {
+  return [...carrito.values()].reduce((acc, it) => acc + (it.producto.precio - it.descuento_unitario) * it.cantidad, 0);
+}
+
+function actualizarMontoExacto() {
+  const subtotal = subtotalCarrito();
+  const total = Math.max(0, subtotal - (codigoAplicado ? codigoAplicado.monto : 0));
+  montoExacto.textContent = `$${total.toLocaleString('es-CL')}`;
+}
 
 cobrarBtn.addEventListener('click', () => {
-  const total = [...carrito.values()].reduce((acc, it) => acc + (it.producto.precio - it.descuento_unitario) * it.cantidad, 0);
-  montoExacto.textContent = `$${total.toLocaleString('es-CL')}`;
+  socioEncontrado = null;
+  codigoAplicado = null;
+  document.getElementById('posRut').value = '';
+  document.getElementById('posCodigo').value = '';
+  posRutMsg.textContent = '';
+  posCodigoMsg.textContent = '';
+  actualizarMontoExacto();
   cobrarResult.hidden = true;
   cobrarConfirmar.disabled = false;
   cobrarModal.hidden = false;
 });
 document.getElementById('cobrarCancelar').addEventListener('click', () => { cobrarModal.hidden = true; });
+
+document.getElementById('posBuscarRut').addEventListener('click', async () => {
+  const rut = document.getElementById('posRut').value.trim();
+  posRutMsg.className = 'pos-extra-msg';
+  if (!rut) { posRutMsg.textContent = ''; socioEncontrado = null; return; }
+  try {
+    const res = await fetch(`/api/admin/clientes/rut/${encodeURIComponent(rut)}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      socioEncontrado = null;
+      posRutMsg.textContent = data.error || 'No se encontró ese RUT.';
+      posRutMsg.className = 'pos-extra-msg error';
+      return;
+    }
+    socioEncontrado = data.cliente;
+    posRutMsg.textContent = `${data.cliente.nombre} — ${data.cliente.puntos} puntos acumulados`;
+    posRutMsg.className = 'pos-extra-msg ok';
+  } catch {
+    posRutMsg.textContent = 'Error de conexión.';
+    posRutMsg.className = 'pos-extra-msg error';
+  }
+});
+
+document.getElementById('posAplicarCodigo').addEventListener('click', async () => {
+  const codigo = document.getElementById('posCodigo').value.trim();
+  posCodigoMsg.className = 'pos-extra-msg';
+  if (!codigo) { posCodigoMsg.textContent = ''; codigoAplicado = null; actualizarMontoExacto(); return; }
+  try {
+    const res = await fetch(`/api/codigos/validar?codigo=${encodeURIComponent(codigo)}&subtotal=${subtotalCarrito()}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      codigoAplicado = null;
+      posCodigoMsg.textContent = data.error || 'Código inválido.';
+      posCodigoMsg.className = 'pos-extra-msg error';
+      actualizarMontoExacto();
+      return;
+    }
+    codigoAplicado = { codigo: data.codigo, monto: data.monto };
+    posCodigoMsg.textContent = `Descuento aplicado: −$${data.monto.toLocaleString('es-CL')}`;
+    posCodigoMsg.className = 'pos-extra-msg ok';
+    actualizarMontoExacto();
+  } catch {
+    posCodigoMsg.textContent = 'Error de conexión.';
+    posCodigoMsg.className = 'pos-extra-msg error';
+  }
+});
 
 cobrarConfirmar.addEventListener('click', async () => {
   const metodo_pago = document.querySelector('input[name="metodo_pago_pos"]:checked').value;
@@ -180,7 +246,11 @@ cobrarConfirmar.addEventListener('click', async () => {
     const res = await fetch('/api/admin/pos/venta', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, metodo_pago, vendedor_id: vendedorId, departamento }),
+      body: JSON.stringify({
+        items, metodo_pago, vendedor_id: vendedorId, departamento,
+        cliente_rut: socioEncontrado ? document.getElementById('posRut').value.trim() : null,
+        codigo_descuento: codigoAplicado ? codigoAplicado.codigo : null,
+      }),
     });
     const data = await res.json();
 
@@ -194,7 +264,8 @@ cobrarConfirmar.addEventListener('click', async () => {
 
     cobrarResult.hidden = false;
     cobrarResult.className = 'pay-result ok';
-    cobrarResult.textContent = `Venta #${data.venta.id} registrada correctamente.`;
+    cobrarResult.textContent = `Venta #${data.venta.id} registrada correctamente.`
+      + (data.venta.puntos_ganados ? ` (+${data.venta.puntos_ganados} puntos para el socio)` : '');
     carrito.clear();
     renderCarrito();
     setTimeout(() => { cobrarModal.hidden = true; }, 1200);

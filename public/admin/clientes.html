@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Socios y clientes · Mar y Ola</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="dashboard">
+
+<header class="pos-header">
+  <a href="index.html" class="brand__mark brand__mark--small">Mar<span class="brand__wave">~</span>Ola</a>
+  <span class="pos-header__vendedor">Socios y clientes</span>
+  <nav class="pos-header__nav">
+    <a href="pos.html">POS</a>
+    <a href="dashboard.html">Panel del dueño</a>
+    <a href="productos.html">Productos</a>
+    <a href="descuentos.html">Descuentos</a>
+    <a href="reportes.html">Reportes</a>
+  </nav>
+</header>
+
+<main class="dash-main">
+
+  <section class="prod-list-panel">
+    <div class="prod-list-panel__header">
+      <h2>Pedidos de la tienda online</h2>
+      <div class="prod-list-panel__filtros">
+        <span class="reportes-rango">Datos de entrega y contacto, para despachar y avisar por WhatsApp/correo.</span>
+      </div>
+    </div>
+    <table class="dash-table" id="tablaPedidos">
+      <thead><tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Entrega</th><th>Dirección</th><th>Teléfono</th><th>Total</th></tr></thead>
+      <tbody id="pedidosBody"><tr><td colspan="7">Cargando…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="prod-list-panel">
+    <div class="prod-list-panel__header">
+      <h2>Socios registrados</h2>
+      <div class="prod-list-panel__filtros">
+        <input type="search" id="buscadorClientes" placeholder="Buscar por nombre, correo o RUT…">
+        <a class="btn btn--ghost" id="btnExportarClientes" href="/api/admin/clientes/exportar.csv">Descargar CSV</a>
+      </div>
+    </div>
+    <table class="dash-table" id="tablaClientes">
+      <thead><tr><th>Nombre</th><th>Correo</th><th>RUT</th><th>Teléfono</th><th>Comuna</th><th>Puntos</th><th>Socio desde</th></tr></thead>
+      <tbody id="clientesBody"><tr><td colspan="7">Cargando…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="prod-list-panel">
+    <h2>Respaldo de la base de datos</h2>
+    <p class="reportes-rango">Descarga el archivo completo (.db) tal como está ahora mismo, útil antes de un cambio grande o simplemente como respaldo periódico.</p>
+    <a class="btn btn--primary" href="/api/admin/sistema/exportar-db">Descargar base de datos (.db)</a>
+  </section>
+
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="js/session.js"></script>
+<script src="js/clientes.js"></script>
+</body>
+</html>

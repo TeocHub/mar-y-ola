@@ -79,13 +79,19 @@ cambiar nada en el código de las páginas.
 ## 3. Usuarios y datos de prueba
 
 Al iniciar por primera vez, `database.js` crea automáticamente:
-- 3 usuarios (`Mariola Ramírez`, `Carla Ramírez`, `Vendedor Atelier`)
-- ~16 productos de prueba repartidos entre Decoarte y Candelería, incluida la
-  categoría **"Velas de Postre"**
-- Las tablas `ventas` y `venta_items` (vacías hasta la primera venta)
+- 3 usuarios del equipo (`Mariola Ramírez`, `Carla Ramírez`, `Vendedor
+  Atelier` — ver credenciales de prueba en la sección 10)
+- ~19 productos de prueba repartidos entre Decoarte y Candelería, incluida la
+  categoría **"Velas de Postre"** y los 3 niveles de taller
+- Las etiquetas de tu wireframe (Palma, Soya, Ceras, Aromas, Cursos, Todas
+  las Velas, Pet Lover, Tentaciones, Hora del Brindis, Ecológicas, Deluxe,
+  Figuras), con algunos productos ya enlazados de ejemplo
+- Un código de descuento de prueba: `BIENVENIDA10` (10%)
+- Las tablas `ventas`, `venta_items`, `clientes` y `puntos_movimientos`
+  (vacías hasta la primera venta/registro)
 
 Si quieres reiniciar los datos desde cero, borra el archivo
-`data/maryola.db` y vuelve a iniciar el servidor.
+`data/maryola.db` (o el de tu Volume en Railway) y vuelve a iniciar el servidor.
 
 ## 4. Flujo de venta física (POS)
 
@@ -100,7 +106,9 @@ Si quieres reiniciar los datos desde cero, borra el archivo
    unidad en el campo de al lado.
 4. Presiona **Cobrar**: se muestra el monto exacto (ya con descuentos
    aplicados) a digitar en la máquina Mercado Pago Point Smart 2, o a cobrar
-   en efectivo/transferencia.
+   en efectivo/transferencia. Ahí mismo puedes buscar al socio por **RUT**
+   (suma puntos a su cuenta) y aplicar un **código de descuento** si
+   corresponde — ambos opcionales.
 5. Sólo cuando el pago ya esté **recibido de verdad**, presiona **Confirmar
    pago recibido** — ahí recién se descuenta stock y se registra la venta.
 
@@ -140,24 +148,136 @@ gracias a Socket.io — no hace falta recargar nada manualmente.
 
 ## 7. Descuentos
 
+Dos mecanismos, para dos casos distintos:
+
 - **Por línea, en el POS**: cualquier producto admite un descuento manual por
-  unidad al momento de la venta (campo numérico en el carrito).
-- **Preset "trae su frasco"**: cada producto puede tener configurado un
-  `descuento_frasco` (por ejemplo, $3.900 en una vela de $13.900). Cuando
-  está configurado, aparece un botón de un clic en el carrito del POS. En la
-  tienda online se muestra como aviso informativo ("Trae tu frasco y paga
-  $X en tienda") — el descuento en sí sólo se aplica en el POS físico,
+  unidad al momento de la venta (campo numérico en el carrito). El preset
+  **"trae su frasco"** (`descuento_frasco` del producto, ej. $3.900 en una
+  vela de $13.900) aparece como un botón de un clic junto a esa línea. En la
+  tienda online se muestra sólo como aviso informativo ("Trae tu frasco y
+  paga $X en tienda") — el descuento en sí sólo se aplica en el POS físico,
   porque requiere verificar el frasco en persona.
-- Cada línea de venta guarda el monto descontado y el motivo, así los
-  reportes reflejan el precio real cobrado, no el de lista.
+- **Códigos de descuento** (ej. `BIENVENIDA10`): se crean y desactivan desde
+  **Descuentos** en el admin — porcentaje o monto fijo, con tope de usos y
+  vigencia opcionales. El mismo código sirve tanto en la tienda online
+  (paso de pago del checkout) como en el POS (campo junto al RUT del socio).
+  Se valida y se "consume" (usos_actuales += 1) dentro de la misma
+  transacción de la venta, así dos ventas simultáneas no pueden agotar un
+  código de un solo uso por una condición de carrera.
 
-> Esto cubre el caso que describiste (colecciones con varios aromas y
-> descuento por envase propio). Un sistema más amplio de **códigos de
-> descuento/cupones** (con vigencia, usos máximos, etc.) es un paso más —
-> quedó fuera de este alcance para no sobre-construir algo que quizás no
-> necesites todavía; avísame si lo quieres y lo agregamos.
+Cada línea de venta guarda el monto descontado y el motivo, y cada venta
+guarda el código usado y cuánto descontó — así los reportes reflejan el
+precio real cobrado, no el de lista.
 
-## 8. Reportes y proyecciones
+## 8. Sistema de puntos (socios)
+
+- Un **cliente de la tienda** (tabla `clientes`, separada de `usuarios` del
+  equipo) puede crear una cuenta desde el botón **"Mi cuenta"** en
+  store.maryola.cl. Sólo clientes con cuenta acumulan puntos — las compras
+  como invitado no suman.
+- Regla actual (en `lib/puntos.js`, función `calcularPuntos`): **1 punto por
+  cada $1.000 CLP** gastados, redondeado hacia abajo. Cambiar esa constante
+  ajusta la tasa en todo el sistema (tienda y POS).
+- En el POS, el vendedor puede escribir el **RUT** del socio antes de cobrar
+  para sumarle puntos por una compra física (el RUT se guarda al crear la
+  cuenta, opcionalmente).
+- Cada movimiento de puntos queda en `puntos_movimientos` (positivo =
+  ganados, negativo = canjeados) para tener historial completo.
+- **Qué falta a propósito**: todavía no hay forma de *canjear* puntos por
+  algo (según dijiste, "los beneficios se irán viendo poco a poco"). La base
+  de datos ya está lista para eso — sólo falta definir la regla de canje y
+  agregar el botón cuando la tengan decidida.
+
+## 9. Cuentas de clientes y pedidos (para despacho y contacto)
+
+- El checkout de la tienda ahora pasa por dos pasos: **entrega** (retiro en
+  tienda o despacho con dirección/comuna/teléfono) y **pago** (código de
+  descuento + método de pago), antes de confirmar — ya no es "llegar y
+  pagar" directo.
+- En **Clientes** (admin) hay dos tablas: los **pedidos** de la tienda
+  online con su dirección de despacho y teléfono de contacto (para
+  coordinar envío o escribirles), y los **socios registrados** con sus
+  datos y puntos. Hay un botón para descargar el listado de socios en CSV.
+
+## 10. Autenticación y seguridad
+
+**Esto es importante si tu sistema ya está accesible desde internet
+(Railway, Render, etc.):**
+
+- `admin.maryola.cl` ahora exige inicio de sesión (`login.html`) para
+  cualquier página — POS, panel del dueño, productos, clientes, descuentos,
+  reportes — y para toda la API bajo `/api/admin/*`. Sin sesión válida, el
+  servidor redirige al login (páginas) o responde 401 (API).
+- Las contraseñas se guardan con **scrypt** (nativo de Node, sin
+  dependencias externas) — reemplaza el hash sha256 simple de la versión
+  anterior. Si ya tenías usuarios creados con el sistema viejo, sus
+  contraseñas dejarán de funcionar: bórralos y créalos de nuevo, o pide y te
+  paso un script de migración si prefieres no perder esos registros.
+- **Contraseñas de prueba que vienen en el seed — CÁMBIALAS antes de usar
+  el sistema en serio:**
+  | Usuario | Correo | Contraseña |
+  |---|---|---|
+  | Mariola Ramírez (admin) | mariola@maryola.cl | `decoarte2026` |
+  | Carla Ramírez (admin) | carla@maryola.cl | `candeleria2026` |
+  | Vendedor Atelier (vendedor) | vendedor@maryola.cl | `atelier2026` |
+- Define la variable de entorno **`SESSION_SECRET`** en Railway/Render con
+  un valor propio y secreto (una cadena larga al azar) — si no la defines,
+  el servidor usa un valor por defecto y te avisa por consola en producción.
+- El rol `vendedor` puede operar el POS y ver el dashboard/productos; sólo
+  el rol `admin` puede crear/editar códigos de descuento, exportar el CSV de
+  clientes o descargar la base de datos completa.
+- **Limitación conocida**: las sesiones se guardan en memoria
+  (`express-session` con su store por defecto). Funciona bien para un solo
+  servidor, pero se pierden todas las sesiones activas si el proceso se
+  reinicia (cada redeploy en Railway, por ejemplo) — a nadie se le borran
+  datos, sólo tendrían que volver a iniciar sesión. Si más adelante quieres
+  que sobrevivan a reinicios, se puede guardar la sesión en la misma SQLite
+  con el paquete `connect-sqlite3`.
+- La tienda (`store.maryola.cl`) **no** exige login para navegar o comprar
+  como invitado — el login ahí es opcional y sólo habilita los puntos.
+
+## 11. Categorías reales de la tienda (etiquetas)
+
+La `categoria` interna de cada producto (la que usa el POS para organizar
+las celdas) es distinta de las categorías que verá el cliente en la tienda
+(Pet Lover, Palma, Deluxe, etc.). Para eso existe un sistema de
+**etiquetas**, independiente:
+
+- Un producto puede tener **varias etiquetas a la vez** (ej. una vela puede
+  ser "Ecológicas" + "Palma" + "Todas las Velas" al mismo tiempo).
+- Se asignan desde **Productos** → al editar o crear un producto, marca las
+  etiquetas que correspondan (checkboxes), o crea una etiqueta nueva ahí
+  mismo si no existe todavía.
+- El seed ya viene con las etiquetas de tu wireframe (`Palma`, `Soya`,
+  `Ceras`, `Aromas` como material; `Cursos`, `Todas las Velas`, `Pet Lover`,
+  `Tentaciones`, `Hora del Brindis`, `Ecológicas`, `Deluxe`, `Figuras` como
+  colección) y algunos productos de ejemplo ya enlazados — ajústalo
+  libremente.
+- La API pública `GET /api/productos/etiqueta/:nombre` es la que va a usar
+  el rediseño de la tienda (próximo paso) para pintar los recuadros de
+  categoría y filtrar por ellos.
+
+## 12. Exportar/respaldar la base de datos
+
+Desde **Clientes** (o directamente en `/api/admin/sistema/exportar-db`) hay
+un botón para descargar el archivo `.db` completo tal como está en ese
+momento (sólo rol `admin`). Antes de generar la descarga, el servidor fuerza
+un *checkpoint* del WAL para asegurarse de incluir los cambios más
+recientes, no sólo lo que ya estaba escrito en el archivo principal.
+
+## 13. Desplegado en Railway con disco persistente
+
+Ya integré tu lógica de detección de entorno en `database.js`:
+- En tu PC local, la base sigue viviendo en `./data/maryola.db`.
+- En Railway (detecta `RAILWAY_ENVIRONMENT_NAME`) usa `/app/data/maryola.db`
+  — la ruta de tu Volume persistente — para que los datos sobrevivan a cada
+  redeploy.
+- Si tu proveedor usa otra ruta de disco persistente, defínela con la
+  variable de entorno `PRODUCTION_DATA_DIR` en vez de tocar el código.
+- Si el Volume está vacío en el primer deploy pero el repo trae una
+  `data/maryola.db` de referencia, se copia una sola vez automáticamente.
+
+## 14. Reportes y proyecciones
 
 En **Reportes** eliges un período (semana actual, mes actual, temporada,
 semestre, año, o un rango personalizado) y un departamento, y ves:
@@ -170,7 +290,7 @@ Las "temporadas" se calculan por meses de calendario para el hemisferio sur
 si prefieres otro criterio, se ajusta fácil en `public/admin/js/reportes.js`
 (función `rangoPeriodo`).
 
-## 9. Migración a producción (IONOS + subdominios reales)
+## 15. Migración a producción (IONOS + subdominios reales)
 
 1. En el DNS de IONOS, crea registros A (o CNAME) para `maryola.cl`,
    `store.maryola.cl` y `admin.maryola.cl` apuntando al mismo servidor.
@@ -184,7 +304,7 @@ si prefieres otro criterio, se ajusta fácil en `public/admin/js/reportes.js`
    funciones `datetime('now','localtime')` a su equivalente `NOW()`.
 5. Restringe `cors: { origin: '*' }` en `server.js` a los tres dominios reales.
 
-## 10. Lector de código de barras
+## 16. Lector de código de barras
 
 `public/admin/js/scanner.js` deja listo un input oculto que detecta ráfagas
 de tecleo típicas de un lector de mano (que actúa como teclado). Al escanear
@@ -193,17 +313,22 @@ producto vía `GET /api/productos/codigo/:codigo` y lo agrega al carrito (si
 pertenece al departamento activo del POS). Si en el futuro usas una
 cámara/app de escaneo, sólo necesitas llamar a esa misma función.
 
-## 11. Pendientes conocidos (a definir contigo)
+## 17. Pendientes conocidos (a definir contigo)
 
-- **Autenticación real**: hoy el selector de vendedor en `admin/index.html`
-  es sólo identificación para la boleta, no login con contraseña. La tabla
-  `usuarios` ya tiene `password_hash` lista para conectar un login real.
+- **Rediseño visual**: el rediseño completo de landing/Decoarte/Candelería
+  (zigzag, carrusel, foto de la dueña) y el rebranding de la tienda (recuadros
+  de categoría, "Productos Destacados", grilla de colecciones) quedó fuera de
+  este mensaje a propósito — es el siguiente paso, ahora que la base
+  funcional (auth, categorías, puntos, checkout) ya está lista para
+  soportarlo.
+- **Historia Mar y Ola**: la sección quedó pendiente de definir contigo y la
+  dueña antes de maquetarla.
 - **Pasarela de pago real**: tanto la tienda como el POS *simulan* la
   aprobación del pago. Integrar el SDK/webhook real de Mercado Pago o Webpay
   reemplaza sólo el bloque marcado como "simulación" en
   `routes/api.routes.js` y `public/store/js/store.js`.
 - **Fotografías de producto**: los campos `imagen_url` están listos; hoy
   muestran un placeholder "Foto próximamente" cuando están vacíos.
-- **Códigos de descuento/cupones**: hoy el descuento es manual por línea o
-  el preset "trae su frasco" por producto. Un sistema de códigos con
-  vigencia y usos máximos es una extensión posible más adelante.
+- **Canje de puntos**: la acumulación ya funciona; falta definir y construir
+  qué se puede canjear.
+- **Sesiones en memoria**: ver limitación conocida en la sección 10.

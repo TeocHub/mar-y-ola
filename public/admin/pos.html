@@ -20,6 +20,8 @@
   <nav class="pos-header__nav">
     <a href="dashboard.html">Panel del dueño</a>
     <a href="productos.html">Productos</a>
+    <a href="clientes.html">Clientes</a>
+    <a href="descuentos.html">Descuentos</a>
     <a href="reportes.html">Reportes</a>
   </nav>
 </header>
@@ -71,6 +73,23 @@
       </label>
     </div>
 
+    <div class="pos-extra-campos">
+      <label class="prod-form__row">Socio (RUT) — opcional, suma puntos
+        <div class="campo-con-boton">
+          <input type="text" id="posRut" placeholder="12345678-9">
+          <button type="button" id="posBuscarRut" class="btn btn--ghost">Buscar</button>
+        </div>
+        <span class="pos-extra-msg" id="posRutMsg"></span>
+      </label>
+      <label class="prod-form__row">Código de descuento — opcional
+        <div class="campo-con-boton">
+          <input type="text" id="posCodigo" placeholder="BIENVENIDA10" style="text-transform:uppercase">
+          <button type="button" id="posAplicarCodigo" class="btn btn--ghost">Aplicar</button>
+        </div>
+        <span class="pos-extra-msg" id="posCodigoMsg"></span>
+      </label>
+    </div>
+
     <p class="pos-instrucciones">
       Cobra el monto en la máquina física o recibe el efectivo/transferencia.
       Sólo presiona confirmar cuando el pago ya esté <strong>recibido de verdad</strong>.
@@ -86,6 +105,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="js/session.js"></script>
 <script src="js/scanner.js"></script>
 <script src="js/pos.js"></script>
 </body>

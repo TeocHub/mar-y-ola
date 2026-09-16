@@ -133,29 +133,185 @@ document.getElementById('cartClose').addEventListener('click', cerrarCarrito);
 cartOverlay.addEventListener('click', cerrarCarrito);
 
 // ---------------------------------------------------------------------------
-// Checkout simulado (Mercado Pago / Webpay)
+// Cuenta de cliente (login/registro) — para el sistema de puntos
+// ---------------------------------------------------------------------------
+let clienteActual = null;
+
+const accountModal = document.getElementById('accountModal');
+const accountToggle = document.getElementById('accountToggle');
+const accountLoggedOut = document.getElementById('accountLoggedOut');
+const accountLoggedIn = document.getElementById('accountLoggedIn');
+
+async function verificarSesionCliente() {
+  const res = await fetch('/api/auth/cliente/sesion');
+  const data = await res.json();
+  clienteActual = data.cliente;
+  actualizarUICuenta();
+}
+
+function actualizarUICuenta() {
+  if (clienteActual) {
+    accountToggle.textContent = `${clienteActual.nombre.split(' ')[0]} · ${clienteActual.puntos} pts`;
+    accountLoggedOut.hidden = true;
+    accountLoggedIn.hidden = false;
+    document.getElementById('clienteNombreLabel').textContent = clienteActual.nombre;
+    document.getElementById('clientePuntosLabel').textContent = clienteActual.puntos;
+  } else {
+    accountToggle.textContent = 'Mi cuenta';
+    accountLoggedOut.hidden = false;
+    accountLoggedIn.hidden = true;
+  }
+}
+
+accountToggle.addEventListener('click', () => { accountModal.hidden = false; });
+document.getElementById('accountClose').addEventListener('click', () => { accountModal.hidden = true; });
+
+document.querySelectorAll('.account-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.account-tab').forEach((t) => t.classList.remove('is-active'));
+    tab.classList.add('is-active');
+    document.getElementById('loginClienteForm').hidden = tab.dataset.tab !== 'login';
+    document.getElementById('registroClienteForm').hidden = tab.dataset.tab !== 'registro';
+  });
+});
+
+document.getElementById('loginClienteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('loginMsg');
+  const res = await fetch('/api/auth/cliente/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: document.getElementById('loginEmail').value, password: document.getElementById('loginPassword').value }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { msg.textContent = data.error || 'No se pudo iniciar sesión.'; msg.className = 'pos-extra-msg error'; return; }
+  await verificarSesionCliente();
+  accountModal.hidden = true;
+});
+
+document.getElementById('registroClienteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('regMsg');
+  const res = await fetch('/api/auth/cliente/registro', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nombre: document.getElementById('regNombre').value,
+      email: document.getElementById('regEmail').value,
+      password: document.getElementById('regPassword').value,
+      rut: document.getElementById('regRut').value,
+      telefono: document.getElementById('regTelefono').value,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { msg.textContent = data.error || 'No se pudo crear la cuenta.'; msg.className = 'pos-extra-msg error'; return; }
+  await verificarSesionCliente();
+  accountModal.hidden = true;
+});
+
+document.getElementById('logoutClienteBtn').addEventListener('click', async () => {
+  await fetch('/api/auth/cliente/logout', { method: 'POST' });
+  clienteActual = null;
+  actualizarUICuenta();
+  accountModal.hidden = true;
+});
+
+// ---------------------------------------------------------------------------
+// Checkout: paso 1 (entrega) -> paso 2 (código + método de pago + confirmar)
 // ---------------------------------------------------------------------------
 const payModal = document.getElementById('payModal');
+const pasoEntrega = document.getElementById('pasoEntrega');
+const pasoPago = document.getElementById('pasoPago');
+const camposDespacho = document.getElementById('camposDespacho');
 const payTotal = document.getElementById('payTotal');
 const payLoading = document.getElementById('payLoading');
 const payResult = document.getElementById('payResult');
 const payConfirm = document.getElementById('payConfirm');
-const payCancel = document.getElementById('payCancel');
+
+let codigoAplicado = null; // { codigo, monto }
+
+function subtotalCarrito() {
+  return [...carrito.values()].reduce((acc, it) => acc + it.producto.precio * it.cantidad, 0);
+}
 
 checkoutBtn.addEventListener('click', () => {
-  const total = [...carrito.values()].reduce((acc, it) => acc + it.producto.precio * it.cantidad, 0);
-  payTotal.textContent = `$${total.toLocaleString('es-CL')}`;
-  payResult.hidden = true;
-  payLoading.hidden = true;
-  payConfirm.hidden = false;
-  payConfirm.disabled = false;
+  pasoEntrega.hidden = false;
+  pasoPago.hidden = true;
+  document.querySelector('input[name="metodo_entrega"][value="retiro"]').checked = true;
+  camposDespacho.hidden = true;
+  codigoAplicado = null;
+  document.getElementById('storeCodigo').value = '';
+  document.getElementById('storeCodigoMsg').textContent = '';
   payModal.hidden = false;
 });
 
-payCancel.addEventListener('click', () => { payModal.hidden = true; });
+document.querySelectorAll('input[name="metodo_entrega"]').forEach((r) => {
+  r.addEventListener('change', () => {
+    camposDespacho.hidden = document.querySelector('input[name="metodo_entrega"]:checked').value !== 'despacho';
+  });
+});
+
+document.getElementById('entregaCancelar').addEventListener('click', () => { payModal.hidden = true; });
+
+document.getElementById('entregaSiguiente').addEventListener('click', () => {
+  const metodoEntrega = document.querySelector('input[name="metodo_entrega"]:checked').value;
+  if (metodoEntrega === 'despacho' && !document.getElementById('direccionEntrega').value.trim()) {
+    alert('Ingresa una dirección de despacho.');
+    return;
+  }
+  pasoEntrega.hidden = true;
+  pasoPago.hidden = false;
+  payResult.hidden = true;
+  payLoading.hidden = true;
+  payConfirm.disabled = false;
+  actualizarTotalPago();
+  payPuntosHint();
+});
+
+document.getElementById('pagoAtras').addEventListener('click', () => {
+  pasoPago.hidden = true;
+  pasoEntrega.hidden = false;
+});
+
+function actualizarTotalPago() {
+  const total = Math.max(0, subtotalCarrito() - (codigoAplicado ? codigoAplicado.monto : 0));
+  payTotal.textContent = `$${total.toLocaleString('es-CL')}`;
+}
+
+function payPuntosHint() {
+  const hint = document.getElementById('payPuntosHint');
+  hint.textContent = clienteActual
+    ? 'Como socio registrado, esta compra te sumará puntos.'
+    : 'Inicia sesión antes de pagar para acumular puntos con esta compra.';
+}
+
+document.getElementById('storeAplicarCodigo').addEventListener('click', async () => {
+  const codigo = document.getElementById('storeCodigo').value.trim();
+  const msg = document.getElementById('storeCodigoMsg');
+  if (!codigo) { codigoAplicado = null; msg.textContent = ''; actualizarTotalPago(); return; }
+  try {
+    const res = await fetch(`/api/codigos/validar?codigo=${encodeURIComponent(codigo)}&subtotal=${subtotalCarrito()}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      codigoAplicado = null;
+      msg.textContent = data.error || 'Código inválido.';
+      msg.className = 'pos-extra-msg error';
+      actualizarTotalPago();
+      return;
+    }
+    codigoAplicado = { codigo: data.codigo, monto: data.monto };
+    msg.textContent = `Descuento aplicado: −$${data.monto.toLocaleString('es-CL')}`;
+    msg.className = 'pos-extra-msg ok';
+    actualizarTotalPago();
+  } catch {
+    msg.textContent = 'Error de conexión.';
+    msg.className = 'pos-extra-msg error';
+  }
+});
 
 payConfirm.addEventListener('click', async () => {
   const metodo_pago = document.querySelector('input[name="metodo_pago"]:checked').value;
+  const metodo_entrega = document.querySelector('input[name="metodo_entrega"]:checked').value;
   const items = [...carrito.values()].map((it) => ({ producto_id: it.producto.id, cantidad: it.cantidad }));
 
   payConfirm.disabled = true;
@@ -168,7 +324,13 @@ payConfirm.addEventListener('click', async () => {
     const res = await fetch('/api/store/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, metodo_pago }),
+      body: JSON.stringify({
+        items, metodo_pago, metodo_entrega,
+        direccion_entrega: document.getElementById('direccionEntrega').value.trim(),
+        comuna_entrega: document.getElementById('comunaEntrega').value.trim(),
+        telefono_contacto: document.getElementById('telefonoContacto').value.trim(),
+        codigo_descuento: codigoAplicado ? codigoAplicado.codigo : null,
+      }),
     });
     const data = await res.json();
     payLoading.hidden = true;
@@ -183,10 +345,13 @@ payConfirm.addEventListener('click', async () => {
 
     payResult.hidden = false;
     payResult.className = 'pay-result ok';
-    payResult.textContent = `¡Pago aprobado! Pedido #${data.venta.id} confirmado.`;
+    payResult.textContent = `¡Pago aprobado! Pedido #${data.venta.id} confirmado.`
+      + (data.venta.puntos_ganados ? ` Ganaste ${data.venta.puntos_ganados} puntos.` : '');
+    if (clienteActual) clienteActual.puntos = (clienteActual.puntos || 0) + (data.venta.puntos_ganados || 0);
+    actualizarUICuenta();
     carrito.clear();
     renderCarrito();
-    setTimeout(() => { payModal.hidden = true; cerrarCarrito(); }, 1800);
+    setTimeout(() => { payModal.hidden = true; cerrarCarrito(); }, 2000);
   } catch (err) {
     payLoading.hidden = true;
     payResult.hidden = false;
@@ -216,3 +381,4 @@ socket.on('productos:actualizados', (cambios) => {
 socket.on('catalogo:actualizado', cargarProductos);
 
 cargarProductos();
+verificarSesionCliente();

@@ -52,6 +52,10 @@ button { font-family: inherit; cursor: pointer; }
   padding: 10px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
   display: flex; align-items: center; gap: 8px;
 }
+.account-toggle {
+  background: var(--white); color: var(--ocean-900); border: 1px solid var(--sand-200);
+  padding: 10px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
+}
 .cart-count { background: var(--brass); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; }
 
 .store-status {
@@ -129,6 +133,27 @@ button { font-family: inherit; cursor: pointer; }
 .pay-result.ok { color: var(--ok); }
 .pay-result.error { color: var(--danger); }
 .pay-modal__actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 10px; }
+
+/* ---------- Formularios reutilizados (cuenta, entrega) ---------- */
+.prod-form__row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; font-size: 0.8rem; font-weight: 600; color: var(--ocean-900); }
+.prod-form__row input {
+  font-family: var(--font-body); padding: 10px 12px; border: 1px solid var(--sand-200); border-radius: var(--radius); font-size: 0.9rem; font-weight: 400; color: var(--ink);
+}
+.campo-con-boton { display: flex; gap: 8px; }
+.campo-con-boton input { flex: 1; }
+.campo-con-boton .btn { padding: 9px 14px; font-size: 0.8rem; }
+.pos-extra-msg { font-size: 0.76rem; color: var(--ink-soft); min-height: 1.1em; display: block; margin-top: 4px; font-weight: 400; }
+.pos-extra-msg.ok { color: var(--ok); }
+.pos-extra-msg.error { color: var(--danger); }
+
+/* ---------- Cuenta / login ---------- */
+.account-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.account-tab { flex: 1; padding: 10px; border: 1px solid var(--sand-200); background: var(--sand-50); border-radius: var(--radius); font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
+.account-tab.is-active { background: var(--ocean-900); color: var(--sand-50); border-color: var(--ocean-900); }
+.account-form { display: block; }
+.account-hint { font-size: 0.78rem; color: var(--ink-soft); text-align: center; margin-top: 10px; }
+.account-saludo { font-size: 1rem; margin-bottom: 6px; }
+.account-puntos { font-size: 0.9rem; color: var(--brass); font-weight: 600; margin-bottom: 18px; }
 
 @media (max-width: 640px) {
   .store-header { flex-wrap: wrap; gap: 12px; }

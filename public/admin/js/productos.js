@@ -8,11 +8,13 @@
 
 const socket = io();
 let productos = [];
+let etiquetas = [];
 
 const form = document.getElementById('productoForm');
 const formTitulo = document.getElementById('formTitulo');
 const formMsg = document.getElementById('formMsg');
 const btnCancelarEdicion = document.getElementById('btnCancelarEdicion');
+const etiquetasGrid = document.getElementById('etiquetasGrid');
 
 const campos = {
   id: document.getElementById('productoId'),
@@ -34,6 +36,38 @@ async function cargarProductos() {
   actualizarDatalistCategorias();
   renderTabla();
 }
+
+async function cargarEtiquetas() {
+  const res = await fetch('/api/admin/etiquetas');
+  etiquetas = await res.json();
+  renderEtiquetasGrid();
+}
+
+function renderEtiquetasGrid(seleccionadas = []) {
+  etiquetasGrid.innerHTML = etiquetas.map((et) => `
+    <label class="etiqueta-check">
+      <input type="checkbox" value="${et.id}" ${seleccionadas.includes(et.id) ? 'checked' : ''}>
+      ${et.nombre}
+    </label>`).join('') || '<span class="cart-empty">Todavía no hay etiquetas creadas.</span>';
+}
+
+document.getElementById('btnCrearEtiqueta').addEventListener('click', async () => {
+  const input = document.getElementById('nuevaEtiqueta');
+  const nombre = input.value.trim();
+  if (!nombre) return;
+  const seleccionadasActuales = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value));
+  const res = await fetch('/api/admin/etiquetas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre, tipo: 'coleccion' }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    input.value = '';
+    await cargarEtiquetas();
+    renderEtiquetasGrid([...seleccionadasActuales, data.etiqueta.id]);
+  }
+});
 
 function actualizarDatalistCategorias() {
   const categorias = [...new Set(productos.map((p) => p.categoria))].sort();
@@ -142,6 +176,8 @@ function cargarEnFormulario(id) {
   campos.imagen_url.value = p.imagen_url || '';
   campos.descripcion.value = p.descripcion || '';
 
+  fetch(`/api/admin/productos/${id}/etiquetas`).then((r) => r.json()).then((ids) => renderEtiquetasGrid(ids));
+
   formTitulo.textContent = `Editando: ${p.nombre}`;
   btnCancelarEdicion.hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -154,6 +190,7 @@ function limpiarFormulario() {
   btnCancelarEdicion.hidden = true;
   formMsg.textContent = '';
   formMsg.className = 'prod-form__msg';
+  renderEtiquetasGrid([]);
 }
 btnCancelarEdicion.addEventListener('click', limpiarFormulario);
 
@@ -171,6 +208,7 @@ form.addEventListener('submit', async (e) => {
     imagen_url: campos.imagen_url.value.trim(),
     descripcion: campos.descripcion.value.trim(),
   };
+  const etiquetaIds = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value));
 
   const id = campos.id.value;
   const url = id ? `/api/admin/productos/${id}` : '/api/admin/productos';
@@ -188,6 +226,14 @@ form.addEventListener('submit', async (e) => {
       formMsg.className = 'prod-form__msg prod-form__msg--error';
       return;
     }
+
+    const productoId = id || data.producto.id;
+    await fetch(`/api/admin/productos/${productoId}/etiquetas`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ etiqueta_ids: etiquetaIds }),
+    });
+
     formMsg.textContent = id ? 'Producto actualizado.' : 'Producto agregado.';
     formMsg.className = 'prod-form__msg prod-form__msg--ok';
     limpiarFormulario();
@@ -202,3 +248,4 @@ socket.on('catalogo:actualizado', cargarProductos);
 socket.on('productos:actualizados', cargarProductos);
 
 cargarProductos();
+cargarEtiquetas();

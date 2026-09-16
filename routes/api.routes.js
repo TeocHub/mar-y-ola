@@ -9,9 +9,16 @@ const { db } = require('../database');
 const { realizarVenta, StockInsuficienteError } = require('../lib/ventas');
 const { resumenCajaAbierta, cerrarCaja } = require('../lib/caja');
 const { rankingVentas, tendencia } = require('../lib/reportes');
+const { validarYCalcularDescuento, CodigoInvalidoError } = require('../lib/descuentos');
+const { requireAdminSession, requireAdminRol } = require('../lib/auth');
 
 module.exports = function apiRoutes(io) {
   const router = express.Router();
+
+  // Todo lo que cuelga de /admin/* requiere sesión del equipo Mar y Ola.
+  // Se registra ANTES de definir las rutas /admin/... de abajo, así Express
+  // corre este chequeo primero para cualquiera de ellas.
+  router.use('/admin', requireAdminSession);
 
   // GET /api/productos?departamento=decoarte|candeleria
   router.get('/productos', (req, res) => {
@@ -45,22 +52,60 @@ module.exports = function apiRoutes(io) {
     res.json(producto);
   });
 
+  // Etiquetas públicas (para pintar los recuadros de categoría de la tienda)
+  router.get('/etiquetas', (req, res) => {
+    res.json(db.prepare('SELECT * FROM etiquetas ORDER BY tipo, nombre').all());
+  });
+
+  // Productos por etiqueta (ej: "Pet Lover", "Palma") — para los botones de categoría de la tienda
+  router.get('/productos/etiqueta/:etiqueta', (req, res) => {
+    const productos = db.prepare(`
+      SELECT p.* FROM productos p
+      JOIN producto_etiquetas pe ON pe.producto_id = p.id
+      JOIN etiquetas e ON e.id = pe.etiqueta_id
+      WHERE p.activo = 1 AND e.nombre = ? COLLATE NOCASE
+      ORDER BY p.nombre
+    `).all(req.params.etiqueta);
+    res.json(productos);
+  });
+
+  // Vista previa de un código de descuento antes de pagar (tienda y POS)
+  router.get('/codigos/validar', (req, res) => {
+    const { codigo, subtotal } = req.query;
+    if (!codigo) return res.status(400).json({ ok: false, error: 'Falta el código.' });
+    try {
+      const resultado = validarYCalcularDescuento(db, codigo, Number(subtotal) || 0);
+      res.json({ ok: true, ...resultado });
+    } catch (err) {
+      const status = err instanceof CodigoInvalidoError ? 400 : 500;
+      res.status(status).json({ ok: false, error: err.message });
+    }
+  });
+
   // ---------------------------------------------------------------------
   // VENTA ONLINE — store.maryola.cl
   // Simula la pasarela de pago (Mercado Pago / Webpay) con una resolución
   // aprobada tras un breve delay, luego descuenta stock real.
   // ---------------------------------------------------------------------
   router.post('/store/checkout', (req, res) => {
-    const { items, metodo_pago } = req.body;
+    const { items, metodo_pago, codigo_descuento, metodo_entrega, direccion_entrega, comuna_entrega, telefono_contacto } = req.body;
+    // El cliente SIEMPRE se toma de la sesión, nunca de lo que mande el body
+    // — así nadie puede sumarle puntos a otra cuenta falseando un cliente_id.
+    const cliente_id = (req.session && req.session.cliente) ? req.session.cliente.id : null;
     try {
-      // Simulación de pasarela: en producción este bloque se reemplaza por la
-      // confirmación real del webhook de Mercado Pago/Webpay.
       const resultado = realizarVenta(db, io, {
         items,
         metodo_pago: metodo_pago === 'mercadopago' ? 'mercadopago' : 'efectivo_transferencia',
         tipo: 'online',
         canal: 'store',
+        cliente_id,
+        codigo_descuento,
+        metodo_entrega,
+        direccion_entrega,
+        comuna_entrega,
+        telefono_contacto,
       });
+      if (cliente_id) req.session.cliente.puntos = (req.session.cliente.puntos || 0) + resultado.venta.puntos_ganados;
       res.json({ ok: true, ...resultado });
     } catch (err) {
       manejarErrorVenta(err, res);
@@ -73,8 +118,14 @@ module.exports = function apiRoutes(io) {
   // en la máquina Mercado Pago Point Smart 2 o recibir efectivo/transferencia.
   // ---------------------------------------------------------------------
   router.post('/admin/pos/venta', (req, res) => {
-    const { items, metodo_pago, vendedor_id, departamento } = req.body;
+    const { items, metodo_pago, vendedor_id, departamento, cliente_rut, codigo_descuento } = req.body;
     try {
+      let cliente_id = null;
+      if (cliente_rut && cliente_rut.trim()) {
+        const cliente = db.prepare('SELECT id FROM clientes WHERE rut = ? AND activo = 1').get(cliente_rut.trim());
+        if (!cliente) throw new Error(`No hay ningún socio registrado con el RUT ${cliente_rut}.`);
+        cliente_id = cliente.id;
+      }
       const resultado = realizarVenta(db, io, {
         items,
         metodo_pago,
@@ -82,6 +133,8 @@ module.exports = function apiRoutes(io) {
         canal: 'admin',
         departamento,
         vendedor_id: vendedor_id || null,
+        cliente_id,
+        codigo_descuento,
       });
       res.json({ ok: true, ...resultado });
     } catch (err) {
@@ -291,6 +344,156 @@ module.exports = function apiRoutes(io) {
       agrupacion: agrupacion === 'semana' ? 'semana' : 'mes',
     });
     res.json(filas);
+  });
+
+  // ===========================================================================
+  // SOCIOS / CLIENTES — para el POS (buscar por RUT) y para que el dueño vea
+  // los datos de contacto y despacho y pueda escribirles.
+  // ===========================================================================
+
+  router.get('/admin/clientes', (req, res) => {
+    const { q } = req.query;
+    const clientes = q
+      ? db.prepare(`
+          SELECT id, nombre, email, rut, telefono, direccion, comuna, puntos, creado_en FROM clientes
+          WHERE activo = 1 AND (nombre LIKE ? OR email LIKE ? OR rut LIKE ?)
+          ORDER BY nombre
+        `).all(`%${q}%`, `%${q}%`, `%${q}%`)
+      : db.prepare('SELECT id, nombre, email, rut, telefono, direccion, comuna, puntos, creado_en FROM clientes WHERE activo = 1 ORDER BY nombre').all();
+    res.json(clientes);
+  });
+
+  router.get('/admin/clientes/rut/:rut', (req, res) => {
+    const cliente = db.prepare('SELECT id, nombre, email, rut, puntos FROM clientes WHERE rut = ? AND activo = 1').get(req.params.rut);
+    if (!cliente) return res.status(404).json({ ok: false, error: 'No hay ningún socio con ese RUT.' });
+    res.json({ ok: true, cliente });
+  });
+
+  // CSV simple para exportar el listado de clientes (contacto + puntos)
+  router.get('/admin/clientes/exportar.csv', requireAdminRol('admin'), (req, res) => {
+    const clientes = db.prepare('SELECT nombre, email, rut, telefono, direccion, comuna, puntos, creado_en FROM clientes WHERE activo = 1 ORDER BY nombre').all();
+    const encabezado = 'nombre,email,rut,telefono,direccion,comuna,puntos,creado_en';
+    const filas = clientes.map((c) => [c.nombre, c.email, c.rut, c.telefono, c.direccion, c.comuna, c.puntos, c.creado_en]
+      .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="clientes-mar-y-ola.csv"');
+    res.send([encabezado, ...filas].join('\n'));
+  });
+
+  // ===========================================================================
+  // PEDIDOS — ventas online con sus datos de entrega, para hacer el despacho
+  // y contactar al cliente.
+  // ===========================================================================
+  router.get('/admin/pedidos', (req, res) => {
+    const pedidos = db.prepare(`
+      SELECT v.id, v.fecha, v.total, v.metodo_pago, v.metodo_entrega, v.direccion_entrega,
+             v.comuna_entrega, v.telefono_contacto, v.estado,
+             c.nombre AS cliente_nombre, c.email AS cliente_email
+      FROM ventas v
+      LEFT JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.canal = 'store'
+      ORDER BY v.id DESC
+      LIMIT 100
+    `).all();
+    res.json(pedidos);
+  });
+
+  router.get('/admin/pedidos/:id', (req, res) => {
+    const pedido = db.prepare(`
+      SELECT v.*, c.nombre AS cliente_nombre, c.email AS cliente_email, c.telefono AS cliente_telefono
+      FROM ventas v LEFT JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.id = ?
+    `).get(req.params.id);
+    if (!pedido) return res.status(404).json({ ok: false, error: 'Pedido no encontrado.' });
+    const items = db.prepare('SELECT * FROM venta_items WHERE venta_id = ?').all(req.params.id);
+    res.json({ ...pedido, items });
+  });
+
+  // ===========================================================================
+  // CÓDIGOS DE DESCUENTO
+  // ===========================================================================
+  router.get('/admin/codigos', (req, res) => {
+    res.json(db.prepare('SELECT * FROM codigos_descuento ORDER BY id DESC').all());
+  });
+
+  router.post('/admin/codigos', requireAdminRol('admin'), (req, res) => {
+    try {
+      const { codigo, tipo, valor, usos_maximos, vigente_desde, vigente_hasta } = req.body;
+      if (!codigo || !codigo.trim()) throw new Error('El código es obligatorio.');
+      if (!['porcentaje', 'monto_fijo'].includes(tipo)) throw new Error('Tipo de descuento inválido.');
+      if (!Number.isFinite(Number(valor)) || Number(valor) <= 0) throw new Error('El valor debe ser un número mayor a 0.');
+
+      const info = db.prepare(`
+        INSERT INTO codigos_descuento (codigo, tipo, valor, usos_maximos, vigente_desde, vigente_hasta)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(
+        codigo.trim().toUpperCase(), tipo, Math.round(Number(valor)),
+        usos_maximos ? Math.round(Number(usos_maximos)) : null,
+        vigente_desde || null, vigente_hasta || null
+      );
+      res.status(201).json({ ok: true, codigo: db.prepare('SELECT * FROM codigos_descuento WHERE id = ?').get(info.lastInsertRowid) });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ya existe un código igual a ese.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  router.put('/admin/codigos/:id', requireAdminRol('admin'), (req, res) => {
+    const existente = db.prepare('SELECT * FROM codigos_descuento WHERE id = ?').get(req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Código no encontrado.' });
+    const activo = req.body.activo === undefined ? existente.activo : (req.body.activo ? 1 : 0);
+    db.prepare('UPDATE codigos_descuento SET activo = ? WHERE id = ?').run(activo, req.params.id);
+    res.json({ ok: true, codigo: db.prepare('SELECT * FROM codigos_descuento WHERE id = ?').get(req.params.id) });
+  });
+
+  // ===========================================================================
+  // ETIQUETAS (categorías reales de la tienda) — crear nuevas y asignarlas a productos
+  // ===========================================================================
+  router.get('/admin/etiquetas', (req, res) => {
+    res.json(db.prepare('SELECT * FROM etiquetas ORDER BY tipo, nombre').all());
+  });
+
+  router.post('/admin/etiquetas', (req, res) => {
+    try {
+      const nombre = String(req.body.nombre || '').trim();
+      const tipo = req.body.tipo === 'material' ? 'material' : 'coleccion';
+      if (!nombre) throw new Error('El nombre de la etiqueta es obligatorio.');
+      const info = db.prepare('INSERT INTO etiquetas (nombre, tipo) VALUES (?, ?)').run(nombre, tipo);
+      res.status(201).json({ ok: true, etiqueta: { id: info.lastInsertRowid, nombre, tipo } });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ya existe una etiqueta con ese nombre.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  router.get('/admin/productos/:id/etiquetas', (req, res) => {
+    const ids = db.prepare('SELECT etiqueta_id FROM producto_etiquetas WHERE producto_id = ?').all(req.params.id).map((r) => r.etiqueta_id);
+    res.json(ids);
+  });
+
+  // Reemplaza el set completo de etiquetas de un producto de una vez (más simple que ir de a una)
+  router.put('/admin/productos/:id/etiquetas', (req, res) => {
+    const { etiqueta_ids } = req.body;
+    if (!Array.isArray(etiqueta_ids)) return res.status(400).json({ ok: false, error: 'etiqueta_ids debe ser un arreglo.' });
+
+    const tx = db.transaction(() => {
+      db.prepare('DELETE FROM producto_etiquetas WHERE producto_id = ?').run(req.params.id);
+      const insertar = db.prepare('INSERT OR IGNORE INTO producto_etiquetas (producto_id, etiqueta_id) VALUES (?, ?)');
+      for (const eid of etiqueta_ids) insertar.run(req.params.id, eid);
+    });
+    tx();
+    io.emit('catalogo:actualizado');
+    res.json({ ok: true });
+  });
+
+  // ===========================================================================
+  // SISTEMA — exportar/descargar el archivo .db completo (respaldo manual)
+  // ===========================================================================
+  router.get('/admin/sistema/exportar-db', requireAdminRol('admin'), (req, res) => {
+    // WAL checkpoint: vuelca lo que esté en el archivo -wal al .db principal,
+    // así la descarga incluye también los cambios más recientes.
+    try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch { /* no crítico */ }
+    res.download(db.name, `maryola-backup-${new Date().toISOString().slice(0, 10)}.db`);
   });
 
   function manejarErrorVenta(err, res) {

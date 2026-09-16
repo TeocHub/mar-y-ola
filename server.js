@@ -9,17 +9,23 @@
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const session = require('express-session');
 const http = require('http');
 const { Server } = require('socket.io');
 
 const { resolverEntorno } = require('./middleware/subdomain');
 const apiRoutes = require('./routes/api.routes');
+const authRoutes = require('./routes/auth.routes');
 
 const PORT = process.env.PORT || 3000;
 // Dominio base para cookies compartidas entre subdominios en producción.
 // En localhost se ignora automáticamente (los navegadores no aceptan un
 // "domain" con punto inicial para localhost).
 const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || null; // ej: '.maryola.cl'
+const SESSION_SECRET = process.env.SESSION_SECRET || 'cambia-esto-en-produccion-mar-y-ola';
+if (SESSION_SECRET === 'cambia-esto-en-produccion-mar-y-ola' && process.env.NODE_ENV === 'production') {
+  console.warn('⚠ Estás en producción usando el SESSION_SECRET por defecto. Define la variable de entorno SESSION_SECRET con un valor propio y secreto.');
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -29,7 +35,41 @@ const io = new Server(server, {
 
 app.use(express.json());
 app.use(cookieParser());
+app.use(session({
+  secret: SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 1000 * 60 * 60 * 8, // 8 horas
+    ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}),
+  },
+}));
 app.use(resolverEntorno);
+
+// ---------------------------------------------------------------------------
+// Protección de las páginas de administración: cualquier página de
+// admin.maryola.cl que no sea el login (o sus propios recursos) exige una
+// sesión de equipo iniciada. La API ya se protege aparte en
+// routes/api.routes.js (router.use('/admin', requireAdminSession)) — esto
+// es una segunda capa para que ni siquiera se pueda CARGAR la pantalla del
+// POS o el panel del dueño sin haber iniciado sesión.
+// ---------------------------------------------------------------------------
+function esRutaAdminPublica(rutaOriginal, rutaFallback) {
+  const p = rutaFallback ? (rutaOriginal.replace(/^\/admin/, '') || '/') : rutaOriginal;
+  return p === '/login.html' || p.startsWith('/css/') || p.startsWith('/js/');
+}
+
+app.use((req, res, next) => {
+  if (req.entorno !== 'admin') return next();
+  if (req.path.startsWith('/api')) return next(); // la API responde su propio 401 JSON
+  if (esRutaAdminPublica(req.path, req.rutaFallback)) return next();
+  if (req.session && req.session.admin) return next();
+  const destino = req.rutaFallback ? '/admin/login.html' : '/login.html';
+  return res.redirect(destino);
+});
 
 // ---------------------------------------------------------------------------
 // Archivos estáticos por entorno. Sirve la misma carpeta ya sea que el
@@ -59,18 +99,8 @@ app.use(estaticoPorEntorno('main', path.join(__dirname, 'public', 'main')));
 // ---------------------------------------------------------------------------
 // API compartida (/api/...) — disponible igual desde cualquier entorno.
 // ---------------------------------------------------------------------------
+app.use('/api/auth', authRoutes());
 app.use('/api', apiRoutes(io));
-
-// Cookie de sesión mínima compartida entre entornos (ejemplo de referencia
-// para cuando se agregue login real de clientes/vendedores).
-app.use((req, res, next) => {
-  if (!req.cookies.mo_session) {
-    const opciones = { httpOnly: true, sameSite: 'lax' };
-    if (COOKIE_DOMAIN) opciones.domain = COOKIE_DOMAIN;
-    res.cookie('mo_session', `guest_${Date.now()}`, opciones);
-  }
-  next();
-});
 
 // ---------------------------------------------------------------------------
 // Fallback 404 simple
@@ -101,8 +131,8 @@ server.listen(PORT, () => {
   Admin/POS (admin) ....... http://localhost:${PORT}/admin/        (fallback local)
 
   Para simular subdominios reales en Lubuntu, agrega a /etc/hosts:
-    127.0.0.1  maryola.local store.maryola.local admin.maryola.local
-  y visita http://store.maryola.local:${PORT}/
+    127.0.0.1  maryola.test store.maryola.test admin.maryola.test
+  y visita http://store.maryola.test:${PORT}/
   ------------------------------------------------------------
   `);
 });

@@ -15,6 +15,8 @@
   <nav class="pos-header__nav">
     <a href="pos.html">POS</a>
     <a href="dashboard.html">Panel del dueño</a>
+    <a href="clientes.html">Clientes</a>
+    <a href="descuentos.html">Descuentos</a>
     <a href="reportes.html">Reportes</a>
   </nav>
 </header>
@@ -81,6 +83,15 @@
       </div>
 
       <div class="prod-form__row">
+        <label>Categorías de la tienda (etiquetas) — puedes marcar varias</label>
+        <div class="etiquetas-grid" id="etiquetasGrid"></div>
+        <div class="campo-con-boton" style="margin-top:8px;">
+          <input type="text" id="nuevaEtiqueta" placeholder="Crear etiqueta nueva (ej: Regalos)">
+          <button type="button" class="btn btn--ghost" id="btnCrearEtiqueta">Agregar</button>
+        </div>
+      </div>
+
+      <div class="prod-form__row">
         <label for="pDescripcion">Descripción (opcional)</label>
         <textarea id="pDescripcion" rows="2" placeholder="Detalle breve para la tienda online"></textarea>
       </div>
@@ -120,6 +131,7 @@
 </main>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="js/session.js"></script>
 <script src="js/productos.js"></script>
 </body>
 </html>
