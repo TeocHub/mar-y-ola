@@ -5,7 +5,7 @@ const fs = require('fs');
 // 1. Usa la ruta exacta que te dio el comando 'find'
 // Si tu volumen se monta en /app/data, usa esta estructura:
 const DB_DIR = path.join('/app', 'data');
-const DB_PATH = path.join(DB_DIR, 'base.db'); // Asegúrate de poner el nombre real de tu archivo
+const DB_PATH = path.join(DB_DIR, 'maryola.db'); // Asegúrate de poner el nombre real de tu archivo
 
 console.log('--- Intentando conectar a:', DB_PATH);
 
