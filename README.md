@@ -315,20 +315,29 @@ cámara/app de escaneo, sólo necesitas llamar a esa misma función.
 
 ## 17. Pendientes conocidos (a definir contigo)
 
-- **Rediseño visual**: el rediseño completo de landing/Decoarte/Candelería
-  (zigzag, carrusel, foto de la dueña) y el rebranding de la tienda (recuadros
-  de categoría, "Productos Destacados", grilla de colecciones) quedó fuera de
-  este mensaje a propósito — es el siguiente paso, ahora que la base
-  funcional (auth, categorías, puntos, checkout) ya está lista para
-  soportarlo.
-- **Historia Mar y Ola**: la sección quedó pendiente de definir contigo y la
-  dueña antes de maquetarla.
+- **Rediseño visual — YA IMPLEMENTADO**: landing (`index.html`), `decoarte.html`
+  y `candeleria.html` en `public/main/`, y el rebranding completo de
+  `public/store/index.html` (recuadros de cera, destacados, categorías) según
+  tus wireframes. Quedan marcados con `[Placeholder — ...]` los textos que
+  todavía no están definidos (la frase de portada, la historia corta, textos
+  de aromas/formato de cada colección, horarios, dirección exacta del
+  Atelier) — búscalos con `grep -rn "Placeholder" public/main` para
+  encontrarlos todos rápido y reemplazarlos cuando los tengan listos.
+- **"Historia Mar y Ola"**: sección completa pendiente de definir contigo y
+  la dueña antes de maquetarla (hoy la landing sólo tiene el resumen corto
+  como placeholder, enlazando a nada todavía).
+- **Fotos reales**: todos los `.foto-placeholder` (foto de la dueña,
+  carrusel, cada colección de Decoarte, Ceras/Pabilos/Aromas de Candelería)
+  están listos para reemplazarse por `<img>` reales apenas tengan el
+  material fotográfico — el diseño y los tamaños ya están pensados para eso.
+- **Nuevos endpoints públicos usados por el rebranding de la tienda**:
+  `GET /api/productos/destacados` (más vendidos en 30 días, con respaldo a
+  "más recientes" si la tienda es nueva) y `GET /api/productos/buscar?q=`
+  (buscador del header).
 - **Pasarela de pago real**: tanto la tienda como el POS *simulan* la
   aprobación del pago. Integrar el SDK/webhook real de Mercado Pago o Webpay
   reemplaza sólo el bloque marcado como "simulación" en
   `routes/api.routes.js` y `public/store/js/store.js`.
-- **Fotografías de producto**: los campos `imagen_url` están listos; hoy
-  muestran un placeholder "Foto próximamente" cuando están vacíos.
 - **Canje de puntos**: la acumulación ya funciona; falta definir y construir
   qué se puede canjear.
 - **Sesiones en memoria**: ver limitación conocida en la sección 10.

@@ -8,12 +8,20 @@
 
 const socket = io();
 
-let productos = [];           // catálogo completo en memoria
-let departamentoActivo = '';  // '' = todos
-const carrito = new Map();    // producto_id -> { producto, cantidad }
+let productos = [];              // catálogo completo (para las tabs Todo/Decoarte/Candelería)
+const todosPorId = new Map();    // acumula CUALQUIER producto que haya pasado por pantalla (catálogo, etiqueta, búsqueda, destacados)
+let departamentoActivo = '';     // '' = todos
+let filtroActivo = null;         // { tipo: 'etiqueta'|'busqueda', valor, etiqueta } | null = sin filtro (usa departamentoActivo)
+const carrito = new Map();       // producto_id -> { producto, cantidad }
 
 const grid = document.getElementById('productGrid');
 const statusBanner = document.getElementById('storeStatus');
+const catalogoTitulo = document.getElementById('catalogoTitulo');
+const limpiarFiltroBtn = document.getElementById('limpiarFiltro');
+
+function registrarProductos(lista) {
+  for (const p of lista) todosPorId.set(p.id, p);
+}
 
 // ---------------------------------------------------------------------------
 // Carga inicial del catálogo
@@ -21,14 +29,15 @@ const statusBanner = document.getElementById('storeStatus');
 async function cargarProductos() {
   const res = await fetch('/api/productos');
   productos = await res.json();
-  renderGrid();
+  registrarProductos(productos);
+  if (!filtroActivo) renderGrid(filtrarPorDepartamento(productos));
 }
 
-function renderGrid() {
-  const lista = departamentoActivo
-    ? productos.filter((p) => p.departamento === departamentoActivo)
-    : productos;
+function filtrarPorDepartamento(lista) {
+  return departamentoActivo ? lista.filter((p) => p.departamento === departamentoActivo) : lista;
+}
 
+function renderGrid(lista) {
   grid.innerHTML = lista.map((p) => tarjetaHTML(p)).join('') ||
     '<p class="cart-empty">No hay productos en esta categoría por ahora.</p>';
 
@@ -58,8 +67,10 @@ function tarjetaHTML(p) {
     </article>`;
 }
 
+function irACatalogo() { document.getElementById('catalogoSection').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
 // ---------------------------------------------------------------------------
-// Tabs de departamento
+// Tabs de departamento (Todo / Decoarte / Candelería)
 // ---------------------------------------------------------------------------
 document.getElementById('tabsDepartamento').addEventListener('click', (e) => {
   const tab = e.target.closest('.tab');
@@ -67,8 +78,91 @@ document.getElementById('tabsDepartamento').addEventListener('click', (e) => {
   document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-active'));
   tab.classList.add('is-active');
   departamentoActivo = tab.dataset.departamento;
-  renderGrid();
+  filtroActivo = null;
+  limpiarFiltroBtn.hidden = true;
+  catalogoTitulo.textContent = 'Todo el catálogo';
+  renderGrid(filtrarPorDepartamento(productos));
 });
+
+// ---------------------------------------------------------------------------
+// Categorías de cera (material) y Categorías (colección) — etiquetas
+// ---------------------------------------------------------------------------
+async function cargarEtiquetas() {
+  const res = await fetch('/api/etiquetas');
+  const etiquetas = await res.json();
+  const materiales = etiquetas.filter((e) => e.tipo === 'material');
+  const colecciones = etiquetas.filter((e) => e.tipo === 'coleccion');
+
+  document.getElementById('materialesGrid').innerHTML = materiales.map((e) => `
+    <button class="material-box" data-etiqueta="${e.nombre}">${e.nombre}</button>
+  `).join('') || '<p class="cart-empty">Sin categorías de cera creadas todavía.</p>';
+
+  document.getElementById('categoriasGrid').innerHTML = colecciones.map((e) => `
+    <button class="categoria-box" data-etiqueta="${e.nombre}">${e.nombre}</button>
+  `).join('') || '<p class="cart-empty">Sin categorías creadas todavía.</p>';
+
+  document.querySelectorAll('[data-etiqueta]').forEach((btn) => {
+    btn.addEventListener('click', () => filtrarPorEtiqueta(btn.dataset.etiqueta));
+  });
+}
+
+async function filtrarPorEtiqueta(nombre) {
+  const res = await fetch(`/api/productos/etiqueta/${encodeURIComponent(nombre)}`);
+  const lista = await res.json();
+  registrarProductos(lista);
+  filtroActivo = { tipo: 'etiqueta', valor: nombre };
+  catalogoTitulo.textContent = `Categoría: ${nombre}`;
+  limpiarFiltroBtn.hidden = false;
+  renderGrid(lista);
+  irACatalogo();
+}
+
+limpiarFiltroBtn.addEventListener('click', () => {
+  filtroActivo = null;
+  limpiarFiltroBtn.hidden = true;
+  catalogoTitulo.textContent = 'Todo el catálogo';
+  renderGrid(filtrarPorDepartamento(productos));
+});
+
+// ---------------------------------------------------------------------------
+// Buscador
+// ---------------------------------------------------------------------------
+document.getElementById('storeSearchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = document.getElementById('storeSearchInput').value.trim();
+  if (!q) return;
+  const res = await fetch(`/api/productos/buscar?q=${encodeURIComponent(q)}`);
+  const lista = await res.json();
+  registrarProductos(lista);
+  filtroActivo = { tipo: 'busqueda', valor: q };
+  catalogoTitulo.textContent = `Resultados para "${q}"`;
+  limpiarFiltroBtn.hidden = false;
+  renderGrid(lista);
+  irACatalogo();
+});
+
+// ---------------------------------------------------------------------------
+// Productos destacados (carrusel)
+// ---------------------------------------------------------------------------
+async function cargarDestacados() {
+  const res = await fetch('/api/productos/destacados');
+  const lista = await res.json();
+  registrarProductos(lista);
+  const track = document.getElementById('destacadosTrack');
+  track.innerHTML = lista.map((p) => tarjetaHTML(p)).join('') || '<p class="cart-empty">Todavía no hay productos destacados.</p>';
+  track.querySelectorAll('[data-add]').forEach((btn) => {
+    btn.addEventListener('click', () => agregarAlCarrito(Number(btn.dataset.add)));
+  });
+}
+
+document.getElementById('destacadosPrev').addEventListener('click', () => {
+  document.getElementById('destacadosTrack').scrollBy({ left: -220, behavior: 'smooth' });
+});
+document.getElementById('destacadosNext').addEventListener('click', () => {
+  document.getElementById('destacadosTrack').scrollBy({ left: 220, behavior: 'smooth' });
+});
+
+document.getElementById('anioFooter').textContent = new Date().getFullYear();
 
 // ---------------------------------------------------------------------------
 // Carrito
@@ -81,7 +175,7 @@ const cartCountEl = document.getElementById('cartCount');
 const checkoutBtn = document.getElementById('checkoutBtn');
 
 function agregarAlCarrito(id) {
-  const producto = productos.find((p) => p.id === id);
+  const producto = todosPorId.get(id);
   if (!producto || producto.stock <= 0) return;
   const actual = carrito.get(id) || { producto, cantidad: 0 };
   if (actual.cantidad >= producto.stock) return; // no exceder stock disponible
@@ -367,18 +461,29 @@ payConfirm.addEventListener('click', async () => {
 socket.on('productos:actualizados', (cambios) => {
   let huboCambios = false;
   for (const { id, stock } of cambios) {
-    const p = productos.find((prod) => prod.id === id);
+    const p = todosPorId.get(id);
     if (p) { p.stock = stock; huboCambios = true; }
   }
   if (huboCambios) {
-    renderGrid();
+    // Vuelve a pintar exactamente lo que se estaba mostrando (catálogo por
+    // departamento, una etiqueta filtrada, o resultados de búsqueda).
+    const listaActual = [...grid.querySelectorAll('[data-producto]')]
+      .map((el) => todosPorId.get(Number(el.dataset.producto)))
+      .filter(Boolean);
+    renderGrid(listaActual);
     statusBanner.hidden = false;
     clearTimeout(statusBanner._t);
     statusBanner._t = setTimeout(() => { statusBanner.hidden = true; }, 2500);
   }
 });
 
-socket.on('catalogo:actualizado', cargarProductos);
+socket.on('catalogo:actualizado', () => {
+  cargarProductos();
+  cargarEtiquetas();
+  cargarDestacados();
+});
 
 cargarProductos();
+cargarEtiquetas();
+cargarDestacados();
 verificarSesionCliente();

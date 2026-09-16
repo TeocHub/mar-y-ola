@@ -12,11 +12,11 @@
 
 <header class="store-header">
   <a href="/" class="brand__mark">Mar<span class="brand__wave">~</span>Ola</a>
-  <div class="store-header__tabs" id="tabsDepartamento">
-    <button class="tab is-active" data-departamento="">Todo</button>
-    <button class="tab" data-departamento="decoarte">Decoarte</button>
-    <button class="tab" data-departamento="candeleria">Candelería</button>
-  </div>
+  <p class="store-header__titulo">Tienda Web</p>
+  <form class="store-search" id="storeSearchForm">
+    <input type="search" id="storeSearchInput" placeholder="Buscar velas, aromas, insumos…">
+    <button type="submit" aria-label="Buscar">🔍</button>
+  </form>
   <button class="account-toggle" id="accountToggle">Mi cuenta</button>
   <button class="cart-toggle" id="cartToggle">
     Carrito <span class="cart-count" id="cartCount">0</span>
@@ -24,9 +24,49 @@
 </header>
 
 <main class="store-main">
-  <div class="store-status" id="storeStatus" hidden>Actualizando stock en vivo…</div>
-  <div class="product-grid" id="productGrid" aria-live="polite"></div>
+
+  <section class="materiales">
+    <h2>Categorías de cera</h2>
+    <div class="materiales-grid" id="materialesGrid"></div>
+  </section>
+
+  <section class="destacados">
+    <div class="destacados__intro">
+      <h2>Productos<br>Destacados</h2>
+      <p>Lo que más se está llevando la gente este mes.</p>
+    </div>
+    <div class="destacados__carousel">
+      <button class="carousel-flecha" id="destacadosPrev" aria-label="Anterior">‹</button>
+      <div class="destacados__track" id="destacadosTrack"></div>
+      <button class="carousel-flecha" id="destacadosNext" aria-label="Siguiente">›</button>
+    </div>
+  </section>
+
+  <section class="categorias">
+    <div class="categorias__separador"><span>Categorías</span></div>
+    <div class="categorias__grid" id="categoriasGrid"></div>
+  </section>
+
+  <section class="catalogo" id="catalogoSection">
+    <div class="catalogo__header">
+      <h2 id="catalogoTitulo">Todo el catálogo</h2>
+      <div class="store-header__tabs" id="tabsDepartamento">
+        <button class="tab is-active" data-departamento="">Todo</button>
+        <button class="tab" data-departamento="decoarte">Decoarte</button>
+        <button class="tab" data-departamento="candeleria">Candelería</button>
+      </div>
+      <button class="link-quitar-filtro" id="limpiarFiltro" hidden>Quitar filtro ✕</button>
+    </div>
+    <div class="store-status" id="storeStatus" hidden>Actualizando stock en vivo…</div>
+    <div class="product-grid" id="productGrid" aria-live="polite"></div>
+  </section>
+
 </main>
+
+<footer class="store-footer">
+  <p>© <span id="anioFooter"></span> Mar y Ola — Decoarte &amp; Candelería.</p>
+  <a href="/">Volver al sitio principal</a>
+</footer>
 
 <aside class="cart-drawer" id="cartDrawer">
   <div class="cart-drawer__header">

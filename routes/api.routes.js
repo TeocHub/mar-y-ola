@@ -45,7 +45,39 @@ module.exports = function apiRoutes(io) {
     res.json(agrupados);
   });
 
-  // Lookup por código de barras (preparado para lector físico, ver public/admin/js/scanner.js)
+  // GET /api/productos/destacados — los más vendidos en los últimos 30 días.
+  // Si la tienda es nueva y todavía no hay ventas, cae de respaldo a los
+  // productos más recientes para que el carrusel nunca aparezca vacío.
+  router.get('/productos/destacados', (req, res) => {
+    const masVendidos = db.prepare(`
+      SELECT p.*, SUM(vi.cantidad) AS unidades_vendidas
+      FROM venta_items vi
+      JOIN ventas v ON v.id = vi.venta_id AND v.estado = 'pagada'
+      JOIN productos p ON p.id = vi.producto_id AND p.activo = 1
+      WHERE date(v.fecha) >= date('now', '-30 days', 'localtime')
+      GROUP BY p.id
+      ORDER BY unidades_vendidas DESC
+      LIMIT 10
+    `).all();
+
+    if (masVendidos.length > 0) return res.json(masVendidos);
+
+    const recientes = db.prepare('SELECT * FROM productos WHERE activo = 1 ORDER BY creado_en DESC LIMIT 10').all();
+    res.json(recientes);
+  });
+
+  // GET /api/productos/buscar?q=  — para el buscador de la tienda
+  router.get('/productos/buscar', (req, res) => {
+    const q = `%${req.query.q || ''}%`;
+    const productos = db.prepare(`
+      SELECT * FROM productos
+      WHERE activo = 1 AND (nombre LIKE ? OR aroma LIKE ? OR categoria LIKE ?)
+      ORDER BY nombre LIMIT 40
+    `).all(q, q, q);
+    res.json(productos);
+  });
+
+
   router.get('/productos/codigo/:codigo', (req, res) => {
     const producto = db.prepare('SELECT * FROM productos WHERE codigo_barras = ? AND activo = 1').get(req.params.codigo);
     if (!producto) return res.status(404).json({ error: 'Producto no encontrado para ese código de barras.' });

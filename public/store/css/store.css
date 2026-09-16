@@ -35,13 +35,23 @@ button { font-family: inherit; cursor: pointer; }
 /* Header */
 .store-header {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 24px;
+  display: flex; align-items: center; gap: 18px;
   padding: 16px 24px;
   background: rgba(251,247,238,0.94);
   border-bottom: 1px solid var(--sand-200);
   backdrop-filter: blur(6px);
 }
-.store-header__tabs { display: flex; gap: 8px; margin-left: auto; }
+.store-header__titulo { font-size: 0.85rem; color: var(--ink-soft); margin: 0; white-space: nowrap; }
+.store-search { display: flex; align-items: center; flex: 1; max-width: 420px; margin-left: 12px; }
+.store-search input {
+  flex: 1; padding: 10px 14px; border: 1px solid var(--sand-200); border-right: none;
+  border-radius: var(--radius) 0 0 var(--radius); font-family: inherit; font-size: 0.85rem; background: var(--white);
+}
+.store-search button {
+  border: 1px solid var(--sand-200); border-left: none; background: var(--white);
+  padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; font-size: 0.9rem;
+}
+.store-header__tabs { display: flex; gap: 8px; }
 .tab {
   border: 1px solid var(--sand-200); background: var(--white); color: var(--ocean-900);
   padding: 9px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 500;
@@ -50,11 +60,11 @@ button { font-family: inherit; cursor: pointer; }
 .cart-toggle {
   background: var(--ocean-900); color: var(--sand-50); border: none;
   padding: 10px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
 }
 .account-toggle {
   background: var(--white); color: var(--ocean-900); border: 1px solid var(--sand-200);
-  padding: 10px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
+  padding: 10px 16px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600; white-space: nowrap;
 }
 .cart-count { background: var(--brass); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; }
 
@@ -65,7 +75,57 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* Product grid */
-.store-main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 80px; }
+.store-main { max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; }
+
+/* ---------- Categorías de cera (recuadros grandes) ---------- */
+.materiales { padding: 36px 0 8px; }
+.materiales h2 { font-size: 1.3rem; margin-bottom: 16px; }
+.materiales-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.material-box {
+  border: none; border-radius: var(--radius); padding: 28px 16px; text-align: center;
+  color: var(--white); font-family: var(--font-display); font-size: 1.1rem; font-weight: 600;
+  min-height: 90px; display: flex; align-items: center; justify-content: center;
+  transition: transform 0.15s ease;
+}
+.material-box:hover { transform: translateY(-2px); }
+.material-box:nth-child(4n+1) { background: linear-gradient(150deg, var(--brass), #6E5527); }
+.material-box:nth-child(4n+2) { background: linear-gradient(150deg, var(--ocean-500), var(--ocean-900)); }
+.material-box:nth-child(4n+3) { background: linear-gradient(150deg, #7E8F6A, #4B5A3C); }
+.material-box:nth-child(4n+4) { background: linear-gradient(150deg, #8E6B8F, #55385A); }
+
+/* ---------- Productos destacados ---------- */
+.destacados { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; padding: 44px 0; }
+.destacados__intro h2 { font-size: 1.7rem; line-height: 1.15; }
+.destacados__intro p { font-size: 0.85rem; color: var(--ink-soft); margin-top: 10px; }
+.destacados__carousel { display: flex; align-items: center; gap: 10px; }
+.destacados__track {
+  display: flex; gap: 16px; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory;
+  padding: 6px 2px;
+}
+.destacados__track .product-card { min-width: 190px; max-width: 190px; scroll-snap-align: start; }
+.carousel-flecha {
+  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--sand-200);
+  background: var(--white); font-size: 1.1rem; color: var(--ocean-900);
+}
+
+/* ---------- Categorías (grilla de colecciones) ---------- */
+.categorias { padding: 20px 0 44px; }
+.categorias__separador { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.categorias__separador span { font-family: var(--font-display); font-size: 1.1rem; color: var(--ocean-900); white-space: nowrap; }
+.categorias__separador::after { content: ''; flex: 1; height: 1px; background: var(--sand-200); }
+.categorias__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.categoria-box {
+  border: 1px solid var(--sand-200); background: var(--white); border-radius: var(--radius);
+  padding: 18px 14px; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--ocean-900);
+}
+.categoria-box:hover { border-color: var(--brass); color: var(--brass); }
+
+/* ---------- Catálogo (grilla filtrable) ---------- */
+.catalogo { padding-top: 10px; }
+.catalogo__header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.catalogo__header h2 { font-size: 1.3rem; margin-right: auto; }
+.link-quitar-filtro { background: none; border: none; font-size: 0.8rem; color: var(--brass); text-decoration: underline; }
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -93,6 +153,12 @@ button { font-family: inherit; cursor: pointer; }
   padding: 10px; font-size: 0.85rem; font-weight: 600; border-radius: var(--radius);
 }
 .product-card__addbtn:disabled { background: var(--sand-200); color: var(--ink-soft); cursor: not-allowed; }
+
+.store-footer {
+  border-top: 1px solid var(--sand-200); padding: 28px 24px; text-align: center;
+  font-size: 0.8rem; color: var(--ink-soft); background: var(--sand-100);
+}
+.store-footer a { color: var(--ocean-700); margin-left: 10px; }
 
 /* Cart drawer */
 .cart-overlay {
@@ -155,7 +221,13 @@ button { font-family: inherit; cursor: pointer; }
 .account-saludo { font-size: 1rem; margin-bottom: 6px; }
 .account-puntos { font-size: 0.9rem; color: var(--brass); font-weight: 600; margin-bottom: 18px; }
 
+@media (max-width: 900px) {
+  .destacados { grid-template-columns: 1fr; }
+  .materiales-grid, .categorias__grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 640px) {
-  .store-header { flex-wrap: wrap; gap: 12px; }
-  .store-header__tabs { margin-left: 0; order: 3; width: 100%; }
+  .store-header { flex-wrap: wrap; gap: 10px; }
+  .store-header__titulo { display: none; }
+  .store-search { order: 3; max-width: none; width: 100%; margin-left: 0; }
+  .catalogo__header .store-header__tabs { width: 100%; order: 2; }
 }

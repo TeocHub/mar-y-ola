@@ -33,16 +33,28 @@ const io = new Server(server, {
   cors: { origin: '*' }, // en producción: restringir a los 3 subdominios reales
 });
 
+// Railway/Render/etc. terminan el HTTPS en su proxy y le reenvían la
+// petición a tu app como HTTP simple. Sin esto, Express no se entera de que
+// la conexión original SÍ era segura, y eso rompe las cookies "secure" de la
+// sesión: el login parece funcionar (responde 200) pero el navegador nunca
+// llega a guardar la cookie, así que la siguiente página no te reconoce
+// como logueado y te vuelve a mandar al login. 'trust proxy' + cookie
+// secure: 'auto' es la combinación recomendada por express-session para que
+// la MISMA configuración funcione tanto en localhost (http) como detrás de
+// un proxy en producción (https).
+app.set('trust proxy', 1);
+
 app.use(express.json());
 app.use(cookieParser());
 app.use(session({
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
+  proxy: true,
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: 'auto', // usa HTTPS si la conexión (real, vía trust proxy) es segura; si no, no lo exige
     maxAge: 1000 * 60 * 60 * 8, // 8 horas
     ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}),
   },

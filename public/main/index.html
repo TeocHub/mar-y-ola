@@ -18,8 +18,8 @@
     </a>
     <nav class="nav" id="nav">
       <a href="#inicio">Inicio</a>
-      <a href="#nosotros">Nosotros</a>
-      <a href="#colecciones">Productos</a>
+      <a href="decoarte.html">Decoarte</a>
+      <a href="candeleria.html">Candelería</a>
       <a href="#contacto">Contacto</a>
     </nav>
     <a class="btn btn--store" href="/store/">Ir a la tienda</a>
@@ -31,109 +31,119 @@
 
 <main>
 
+  <!-- ===================== HERO: frase + historia + botones | foto dueña ===================== -->
   <section class="hero" id="inicio">
-    <div class="hero__content">
+    <div class="hero__col hero__col--texto">
       <p class="hero__kicker">Taller artesanal · Santiago, Chile</p>
-      <h1 class="hero__title">Luz, aroma y diseño<br>para tu hogar</h1>
-      <p class="hero__lead">
-        Velas de postre hiperrealistas, aromatizadores y mikados hechos a mano por Decoarte,
-        y todo lo necesario para crear los tuyos en los talleres de Candelería. Dos oficios,
-        una misma marca: Mar y Ola.
+      <h1 class="hero__title">[Placeholder — frase sobre la llama, el inicio y la creación]</h1>
+      <p class="hero__historia">
+        <strong>Nuestra historia, en breve:</strong> [Placeholder — historia corta de Mar y Ola.
+        Este texto está pendiente de definir; aquí irá un resumen de 3–4 líneas sobre cómo nació
+        el proyecto, antes de enlazar a la historia completa más abajo.]
       </p>
-      <div class="hero__actions">
-        <a href="/store/" class="btn btn--primary">Comprar ahora</a>
-        <a href="#colecciones" class="btn btn--ghost">Ver colecciones</a>
+      <div class="hero__botones">
+        <a href="decoarte.html" class="btn btn--primary">Conoce Decoarte</a>
+        <a href="candeleria.html" class="btn btn--ghost">Conoce Candelería</a>
       </div>
     </div>
-    <svg class="hero__wave" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,120 C 240,180 480,60 720,100 C 960,140 1200,60 1440,110 L1440,200 L0,200 Z"></path>
-    </svg>
+    <div class="hero__col hero__col--foto">
+      <div class="foto-placeholder foto-placeholder--dueña">
+        <span>Foto de la dueña<br>(Taller / Tienda)</span>
+      </div>
+    </div>
   </section>
 
-  <section class="nosotros" id="nosotros">
-    <div class="nosotros__media" aria-hidden="true">
-      <div class="nosotros__frame"></div>
-    </div>
-    <div class="nosotros__texto">
-      <p class="eyebrow">Nuestro proceso</p>
-      <h2>Hecho a mano, pensado para los sentidos</h2>
+  <svg class="ola-divisor" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,60 C 240,110 480,10 720,50 C 960,90 1200,10 1440,60 L1440,120 L0,120 Z"></path>
+  </svg>
+
+  <!-- ===================== DECOARTE / CANDELERÍA — descripciones ===================== -->
+  <section class="departamentos" id="departamentos">
+    <article class="departamento-card">
+      <h2>Decoarte</h2>
+      <p class="eyebrow">Galería La Bota · Barrio Italia</p>
       <p>
-        Mar y Ola nace en Barrio Italia como un taller pequeño y hoy suma un nuevo Atelier
-        junto a Metro Villa Frei, en Ñuñoa. Cada pieza —una vela, un aromatizador, un mikado—
-        se vierte, se cura y se revisa a mano antes de salir del taller.
+        Velas de postre hiperrealistas, velas decorativas, home spray y mikados —
+        piezas terminadas a mano, pensadas para regalar o para quedarte con ellas.
+        Tres años de presencia en Barrio Italia.
       </p>
+      <a href="decoarte.html" class="link-quiet">Ver colecciones de Decoarte →</a>
+    </article>
+    <article class="departamento-card">
+      <h2>Candelería</h2>
+      <p class="eyebrow">Atelier · Metro Villa Frei, Ñuñoa</p>
       <p>
-        Creemos que un espacio bien aromatizado cambia cómo se vive una casa. Por eso
-        trabajamos con ceras y fragancias seleccionadas, tiempos de curado reales y un diseño
-        que evita lo genérico: cada colección tiene una razón de ser.
+        Insumos para candelería (ceras, pabilos, fragancias) y talleres presenciales
+        en tres niveles — básico, intermedio y avanzado — para quienes quieren
+        aprender a verter sus propias velas.
       </p>
-      <a href="/admin/" class="link-quiet">Acceso equipo Mar y Ola →</a>
+      <a href="candeleria.html" class="link-quiet">Ver talleres e insumos →</a>
+    </article>
+  </section>
+
+  <!-- ===================== CARRUSEL DE FOTOS ===================== -->
+  <section class="carrusel-seccion">
+    <p class="eyebrow" style="text-align:center;">Un vistazo al taller</p>
+    <h2 style="text-align:center;">Carrusel de fotos</h2>
+    <div class="carrusel">
+      <button class="carousel-flecha" id="carruselPrev" aria-label="Anterior">‹</button>
+      <div class="carrusel__track" id="carruselTrack">
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 1</span></div>
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 2</span></div>
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 3</span></div>
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 4</span></div>
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 5</span></div>
+        <div class="foto-placeholder foto-placeholder--carrusel"><span>Foto 6</span></div>
+      </div>
+      <button class="carousel-flecha" id="carruselNext" aria-label="Siguiente">›</button>
     </div>
   </section>
 
-  <section class="colecciones" id="colecciones">
-    <div class="colecciones__intro">
-      <p class="eyebrow">Colecciones destacadas</p>
-      <h2>Dos mundos, una misma casa</h2>
-      <p>Decoarte firma las piezas terminadas. Candelería enseña a crearlas.</p>
-    </div>
-
-    <div class="colecciones__grid">
-      <article class="coleccion-card">
-        <div class="coleccion-card__visual coleccion-card__visual--postre" aria-hidden="true"></div>
-        <h3>Velas de Postre</h3>
-        <p>Cupcakes, tortas y macarons hiperrealistas — la línea más icónica de Decoarte.</p>
+  <!-- ===================== TODO LO QUE NECESITAS SABER (contacto rápido) ===================== -->
+  <section class="necesitas-saber" id="contacto">
+    <p class="eyebrow">Contacto rápido</p>
+    <h2>Todo lo que necesitas saber</h2>
+    <div class="necesitas-saber__grid">
+      <article class="info-card">
+        <h3>La Bota (Decoarte)</h3>
+        <p>Av. Italia 1571, local 32<br>Barrio Italia, Santiago</p>
+        <p class="info-card__placeholder">[Placeholder — horario de atención]</p>
+        <a href="tel:+56900000000">+56 9 0000 0000</a>
       </article>
-      <article class="coleccion-card">
-        <div class="coleccion-card__visual coleccion-card__visual--spray" aria-hidden="true"></div>
-        <h3>Home Spray</h3>
-        <p>Aromatizadores de ambiente en formatos pensados para cada rincón del hogar.</p>
+      <article class="info-card">
+        <h3>Atelier (Candelería)</h3>
+        <p>[Placeholder — dirección exacta, cerca de Metro Villa Frei]<br>Ñuñoa, Santiago</p>
+        <p class="info-card__placeholder">[Placeholder — horario de talleres]</p>
+        <a href="tel:+56900000000">+56 9 0000 0000</a>
       </article>
-      <article class="coleccion-card">
-        <div class="coleccion-card__visual coleccion-card__visual--mikado" aria-hidden="true"></div>
-        <h3>Mikados y Ramos</h3>
-        <p>Difusores de varillas y ramos secos para una aromatización constante y suave.</p>
-      </article>
-      <article class="coleccion-card">
-        <div class="coleccion-card__visual coleccion-card__visual--taller" aria-hidden="true"></div>
-        <h3>Talleres de Candelería</h3>
-        <p>Cupos sábado a sábado en el Atelier: aprende a verter tus propias velas.</p>
+      <article class="info-card info-card--ig">
+        <h3>Síguenos</h3>
+        <p>@maryola_decoarte<br>@maryola_candeleria</p>
+        <a href="https://instagram.com" target="_blank" rel="noopener">Ver Instagram →</a>
       </article>
     </div>
-  </section>
-
-  <section class="contacto" id="contacto">
-    <div class="contacto__intro">
-      <p class="eyebrow">Conversemos</p>
-      <h2>Escríbenos</h2>
-      <p>Consultas por productos, talleres o alianzas. Respondemos dentro de 1–2 días hábiles.</p>
-    </div>
-    <form class="form" id="contactForm" novalidate>
-      <div class="form__row">
-        <label for="nombre">Nombre</label>
-        <input type="text" id="nombre" name="nombre" required minlength="2" placeholder="Tu nombre">
-        <span class="form__error" data-error-for="nombre"></span>
-      </div>
-      <div class="form__row">
-        <label for="correo">Correo</label>
-        <input type="email" id="correo" name="correo" required placeholder="tucorreo@ejemplo.cl">
-        <span class="form__error" data-error-for="correo"></span>
-      </div>
-      <div class="form__row">
-        <label for="mensaje">Mensaje</label>
-        <textarea id="mensaje" name="mensaje" required minlength="10" rows="5" placeholder="Cuéntanos en qué te ayudamos"></textarea>
-        <span class="form__error" data-error-for="mensaje"></span>
-      </div>
-      <button type="submit" class="btn btn--primary">Enviar mensaje</button>
-      <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
-    </form>
   </section>
 
 </main>
 
 <footer class="footer">
   <div class="footer__inner">
-    <span class="brand__mark brand__mark--small">Mar<span class="brand__wave">~</span>Ola</span>
+    <div class="footer__col">
+      <span class="brand__mark brand__mark--small">Mar<span class="brand__wave">~</span>Ola</span>
+      <p>Velas, aromas y talleres hechos a mano en Santiago. Dos oficios, una misma casa.</p>
+    </div>
+    <div class="footer__col">
+      <h4>Decoarte</h4>
+      <p>Av. Italia 1571, local 32, Barrio Italia</p>
+      <a href="/store/">Ir a la tienda →</a>
+    </div>
+    <div class="footer__col">
+      <h4>Candelería</h4>
+      <p>Atelier · Metro Villa Frei, Ñuñoa</p>
+      <a href="candeleria.html">Ver talleres →</a>
+    </div>
+  </div>
+  <div class="footer__bottom">
     <p>© <span id="anio"></span> Mar y Ola — Decoarte &amp; Candelería. Todos los derechos reservados.</p>
     <a href="/admin/" class="footer__admin">Acceso Administración</a>
   </div>

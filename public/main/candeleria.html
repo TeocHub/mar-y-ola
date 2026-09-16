@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Candelería — Mar y Ola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="navbar">
+  <div class="navbar__inner">
+    <a href="index.html#inicio" class="brand">
+      <span class="brand__mark">Mar<span class="brand__wave">~</span>Ola</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="index.html#inicio">Inicio</a>
+      <a href="decoarte.html">Decoarte</a>
+      <a href="candeleria.html">Candelería</a>
+      <a href="index.html#contacto">Contacto</a>
+    </nav>
+    <a class="btn btn--store" href="/store/">Ir a la tienda</a>
+    <button class="nav__toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main>
+
+  <section class="zigzag-seccion" style="padding-bottom:0;">
+    <p class="eyebrow">Atelier · Metro Villa Frei, Ñuñoa</p>
+    <h1 style="font-size:2.4rem;">Candelería</h1>
+    <p style="max-width:60ch;">Tus insumos para tus creaciones — todo lo necesario para aprender a verter tus propias velas.</p>
+  </section>
+
+  <section class="zigzag-seccion">
+
+    <div class="zigzag-fila">
+      <div class="zigzag-fila__media">
+        <div class="foto-placeholder"><span>Foto — Ceras</span></div>
+      </div>
+      <div class="zigzag-fila__texto">
+        <p class="eyebrow">Insumos</p>
+        <h3>Ceras</h3>
+        <p>Cera de soya, cera de palma y otras — [placeholder: detalle de formatos y precios por kilo].</p>
+        <a href="/store/" class="link-quiet">Ver en la tienda →</a>
+      </div>
+    </div>
+
+    <div class="zigzag-fila zigzag-fila--invertida">
+      <div class="zigzag-fila__media">
+        <div class="foto-placeholder"><span>Foto — Pabilos</span></div>
+      </div>
+      <div class="zigzag-fila__texto">
+        <p class="eyebrow">Insumos</p>
+        <h3>Pabilos</h3>
+        <p>Pabilos de madera y de algodón — [placeholder: tamaños y usos recomendados].</p>
+        <a href="/store/" class="link-quiet">Ver en la tienda →</a>
+      </div>
+    </div>
+
+    <div class="zigzag-fila">
+      <div class="zigzag-fila__media">
+        <div class="foto-placeholder"><span>Foto — Aromas</span></div>
+      </div>
+      <div class="zigzag-fila__texto">
+        <p class="eyebrow">Insumos</p>
+        <h3>Aromas</h3>
+        <p>Fragancias concentradas para velas — [placeholder: catálogo de aromas disponibles].</p>
+        <a href="/store/" class="link-quiet">Ver en la tienda →</a>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===================== TALLERES — 3 niveles ===================== -->
+  <section class="talleres-seccion">
+    <p class="eyebrow" style="text-align:center;">Aprende con nosotras</p>
+    <h2 style="text-align:center;">Talleres</h2>
+    <p style="max-width:60ch; margin:0 auto 36px; text-align:center;">
+      Cupos sábado a sábado en el Atelier. Cada nivel se ajusta según cómo
+      avanza el grupo, así que el contenido exacto de cada clase puede variar.
+    </p>
+    <div class="talleres-grid">
+      <article class="taller-card">
+        <span class="taller-card__nivel">Nivel 1</span>
+        <h3>Básico</h3>
+        <p>Primer acercamiento a la candelería: fundamentos, materiales y tu primera vela, paso a paso.</p>
+      </article>
+      <article class="taller-card taller-card--destacado">
+        <span class="taller-card__nivel">Nivel 2</span>
+        <h3>Intermedio</h3>
+        <p>Para quienes ya vertieron su primera vela: nuevas técnicas y mayor personalización.</p>
+      </article>
+      <article class="taller-card">
+        <span class="taller-card__nivel">Nivel 3</span>
+        <h3>Avanzado</h3>
+        <p>Técnicas más elaboradas para llevar tus creaciones al siguiente nivel.</p>
+      </article>
+    </div>
+    <p class="talleres-cta"><a href="/store/" class="btn btn--primary">Reservar cupo en la tienda</a></p>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <div class="footer__col">
+      <span class="brand__mark brand__mark--small">Mar<span class="brand__wave">~</span>Ola</span>
+      <p>Velas, aromas y talleres hechos a mano en Santiago. Dos oficios, una misma casa.</p>
+    </div>
+    <div class="footer__col">
+      <h4>Decoarte</h4>
+      <p>Av. Italia 1571, local 32, Barrio Italia</p>
+      <a href="/store/">Ir a la tienda →</a>
+    </div>
+    <div class="footer__col">
+      <h4>Candelería</h4>
+      <p>Atelier · Metro Villa Frei, Ñuñoa</p>
+      <a href="candeleria.html">Ver talleres →</a>
+    </div>
+  </div>
+  <div class="footer__bottom">
+    <p>© <span id="anio"></span> Mar y Ola — Decoarte &amp; Candelería. Todos los derechos reservados.</p>
+    <a href="/admin/" class="footer__admin">Acceso Administración</a>
+  </div>
+</footer>
+
+<script src="js/main.js"></script>
+</body>
+</html>
