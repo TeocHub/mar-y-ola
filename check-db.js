@@ -1,9 +1,17 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto'); // Librería nativa, no requiere instalación externa
 
-// Usamos la librería nativa de Node.js. Al venir integrada, NUNCA dará error de módulo faltante.
-const crypto = require('crypto'); 
+// =========================================================================
+// LÓGICA DE ENCRIPTACIÓN EXACTA DE TU BACKEND (SCRYPT + SALT)
+// =========================================================================
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+// =========================================================================
 
 const DB_DIR = path.join('/app', 'data');
 const DB_PATH = path.join(DB_DIR, 'maryola.db'); 
@@ -22,7 +30,7 @@ try {
     
     // =========================================================================
     // CONFIGURACIÓN DE LOS 3 USUARIOS A MODIFICAR
-    // Reemplaza los correos y las contraseñas por los valores que necesites:
+    // Configura aquí los correos reales y las contraseñas que vas a usar:
     // =========================================================================
     const usuariosAActualizar = [
         { email: 'mramirez@aghoteleria.cl', nuevaPassword: 'Tati2026' },
@@ -31,28 +39,29 @@ try {
     ];
     // =========================================================================
 
-    console.log(`\n[Procesando] Iniciando actualización automática de ${usuariosAActualizar.length} usuarios con SHA256...`);
+    console.log(`\n[Procesando] Iniciando actualización automática de ${usuariosAActualizar.length} usuarios con scrypt nativo...`);
 
     const updateStmt = db.prepare('UPDATE Usuarios SET password_hash = ? WHERE email = ?');
 
     for (const usuario of usuariosAActualizar) {
         console.log(`\n-> Procesando: ${usuario.email}`);
         
-        // Generamos el hash SHA256 puro en formato hexadecimal (letras y números al azar)
-        const nuevoHash = crypto.createHash('sha256').update(usuario.nuevaPassword).digest('hex');
+        // Generamos el formato exacto 'salt:hash' requerido por tu backend
+        const formatoCorrectoHash = hashPassword(usuario.nuevaPassword);
         
-        const resultado = updateStmt.run(nuevoHash, usuario.email);
+        const resultado = updateStmt.run(formatoCorrectoHash, usuario.email);
 
         if (resultado.changes > 0) {
             console.log(`   🎉 ¡ÉXITO! Contraseña actualizada.`);
             console.log(`   Nueva clave plano: [ ${usuario.nuevaPassword} ]`);
-            console.log(`   Hash guardado (hex):  ${nuevoHash}`);
+            console.log(`   Formato guardado:   ${formatoCorrectoHash.substring(0, 40)}...`);
         } else {
             console.log(`   ⚠️ ADVERTENCIA: No se encontró ningún usuario con el correo: ${usuario.email}`);
         }
     }
 
     console.log('\n=== ESTADO FINAL DE LOS USUARIOS ===');
+    // Traemos también la columna 'rol' para que confirmes si eres 'admin' o el rol correspondiente
     const usuariosFinales = db.prepare('SELECT id, nombre, email, rol FROM Usuarios').all();
     console.table(usuariosFinales);
 
