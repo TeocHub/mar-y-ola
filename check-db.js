@@ -6,7 +6,7 @@ const fs = require('fs');
 const crypto = require('crypto'); 
 
 const DB_DIR = path.join('/app', 'data');
-const DB_PATH = path.join(DB_DIR, 'base.db'); 
+const DB_PATH = path.join(DB_DIR, 'maryola.db'); 
 
 console.log('--- Intentando conectar a la base de datos en:', DB_PATH);
 
