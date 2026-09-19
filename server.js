@@ -74,13 +74,27 @@ function esRutaAdminPublica(rutaOriginal, rutaFallback) {
   return p === '/login.html' || p.startsWith('/css/') || p.startsWith('/js/');
 }
 
+// Páginas que sólo el rol 'admin' (no 'vendedor') puede abrir — el POS y la
+// gestión de productos quedan disponibles para ambos roles.
+const PAGINAS_SOLO_ADMIN = ['/dashboard.html', '/clientes.html', '/descuentos.html', '/reportes.html'];
+function esPaginaSoloAdmin(rutaOriginal, rutaFallback) {
+  const p = rutaFallback ? (rutaOriginal.replace(/^\/admin/, '') || '/') : rutaOriginal;
+  return PAGINAS_SOLO_ADMIN.includes(p);
+}
+
 app.use((req, res, next) => {
   if (req.entorno !== 'admin') return next();
-  if (req.path.startsWith('/api')) return next(); // la API responde su propio 401 JSON
+  if (req.path.startsWith('/api')) return next(); // la API responde su propio 401/403 JSON
   if (esRutaAdminPublica(req.path, req.rutaFallback)) return next();
-  if (req.session && req.session.admin) return next();
-  const destino = req.rutaFallback ? '/admin/login.html' : '/login.html';
-  return res.redirect(destino);
+  if (!(req.session && req.session.admin)) {
+    const destino = req.rutaFallback ? '/admin/login.html' : '/login.html';
+    return res.redirect(destino);
+  }
+  if (esPaginaSoloAdmin(req.path, req.rutaFallback) && req.session.admin.rol !== 'admin') {
+    const destino = req.rutaFallback ? '/admin/index.html' : '/index.html';
+    return res.redirect(destino);
+  }
+  return next();
 });
 
 // ---------------------------------------------------------------------------

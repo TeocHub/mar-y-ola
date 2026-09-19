@@ -13,14 +13,15 @@
 <header class="store-header">
   <a href="/" class="brand__mark">Mar<span class="brand__wave">~</span>Ola</a>
   <p class="store-header__titulo">Tienda Web</p>
-  <form class="store-search" id="storeSearchForm">
-    <input type="search" id="storeSearchInput" placeholder="Buscar velas, aromas, insumos…">
+  <form class="store-search" action="buscar.html" method="get">
+    <input type="search" name="q" placeholder="Buscar velas, aromas, insumos…">
     <button type="submit" aria-label="Buscar">🔍</button>
   </form>
-  <button class="account-toggle" id="accountToggle">Mi cuenta</button>
-  <button class="cart-toggle" id="cartToggle">
-    Carrito <span class="cart-count" id="cartCount">0</span>
-  </button>
+  <a href="buscar.html" class="link-busqueda-avanzada">Búsqueda avanzada</a>
+  <a href="cuenta.html" class="account-toggle" id="cuentaLink">Mi cuenta</a>
+  <a href="checkout.html" class="cart-toggle">
+    Carrito <span class="cart-count" data-cart-count>0</span>
+  </a>
 </header>
 
 <main class="store-main">
@@ -49,13 +50,12 @@
 
   <section class="catalogo" id="catalogoSection">
     <div class="catalogo__header">
-      <h2 id="catalogoTitulo">Todo el catálogo</h2>
+      <h2>Todo el catálogo</h2>
       <div class="store-header__tabs" id="tabsDepartamento">
         <button class="tab is-active" data-departamento="">Todo</button>
         <button class="tab" data-departamento="decoarte">Decoarte</button>
         <button class="tab" data-departamento="candeleria">Candelería</button>
       </div>
-      <button class="link-quitar-filtro" id="limpiarFiltro" hidden>Quitar filtro ✕</button>
     </div>
     <div class="store-status" id="storeStatus" hidden>Actualizando stock en vivo…</div>
     <div class="product-grid" id="productGrid" aria-live="polite"></div>
@@ -68,133 +68,8 @@
   <a href="/">Volver al sitio principal</a>
 </footer>
 
-<aside class="cart-drawer" id="cartDrawer">
-  <div class="cart-drawer__header">
-    <h2>Tu carrito</h2>
-    <button id="cartClose" aria-label="Cerrar carrito">✕</button>
-  </div>
-  <div class="cart-drawer__items" id="cartItems"></div>
-  <div class="cart-drawer__footer">
-    <div class="cart-total">
-      <span>Total</span>
-      <strong id="cartTotal">$0</strong>
-    </div>
-    <button class="btn btn--primary btn--block" id="checkoutBtn" disabled>Ir a pagar</button>
-  </div>
-</aside>
-<div class="cart-overlay" id="cartOverlay"></div>
-
-<!-- Modal de cuenta: iniciar sesión / crear cuenta (para el sistema de puntos) -->
-<div class="pay-modal" id="accountModal" hidden>
-  <div class="pay-modal__box">
-    <div class="account-tabs">
-      <button class="account-tab is-active" data-tab="login">Iniciar sesión</button>
-      <button class="account-tab" data-tab="registro">Crear cuenta</button>
-    </div>
-
-    <div id="accountLoggedOut">
-      <form id="loginClienteForm" class="account-form">
-        <label class="prod-form__row">Correo <input type="email" id="loginEmail" required></label>
-        <label class="prod-form__row">Contraseña <input type="password" id="loginPassword" required></label>
-        <p class="pos-extra-msg" id="loginMsg"></p>
-        <button type="submit" class="btn btn--primary btn--block">Ingresar</button>
-      </form>
-
-      <form id="registroClienteForm" class="account-form" hidden>
-        <label class="prod-form__row">Nombre <input type="text" id="regNombre" required></label>
-        <label class="prod-form__row">Correo <input type="email" id="regEmail" required></label>
-        <label class="prod-form__row">Contraseña (mínimo 6 caracteres) <input type="password" id="regPassword" required minlength="6"></label>
-        <label class="prod-form__row">RUT (opcional, para comprar en tienda física) <input type="text" id="regRut" placeholder="12345678-9"></label>
-        <label class="prod-form__row">Teléfono (opcional) <input type="text" id="regTelefono"></label>
-        <p class="pos-extra-msg" id="regMsg"></p>
-        <button type="submit" class="btn btn--primary btn--block">Crear cuenta</button>
-      </form>
-      <p class="account-hint">Sólo los socios registrados acumulan puntos por compra.</p>
-    </div>
-
-    <div id="accountLoggedIn" hidden>
-      <p class="account-saludo">Hola, <strong id="clienteNombreLabel"></strong></p>
-      <p class="account-puntos">Puntos acumulados: <strong id="clientePuntosLabel">0</strong></p>
-      <button class="btn btn--ghost btn--block" id="logoutClienteBtn">Cerrar sesión</button>
-    </div>
-
-    <div class="pay-modal__actions">
-      <button class="btn btn--ghost" id="accountClose">Cerrar</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal de checkout: 1) entrega  2) pago -->
-<div class="pay-modal" id="payModal" hidden>
-  <div class="pay-modal__box">
-
-    <div id="pasoEntrega">
-      <h2>¿Cómo lo quieres recibir?</h2>
-      <div class="pay-methods">
-        <label class="pay-method">
-          <input type="radio" name="metodo_entrega" value="retiro" checked>
-          Retiro en tienda (Galería La Bota)
-        </label>
-        <label class="pay-method">
-          <input type="radio" name="metodo_entrega" value="despacho">
-          Despacho a domicilio
-        </label>
-      </div>
-
-      <div id="camposDespacho" class="account-form" hidden>
-        <label class="prod-form__row">Dirección <input type="text" id="direccionEntrega" placeholder="Calle, número, depto"></label>
-        <label class="prod-form__row">Comuna <input type="text" id="comunaEntrega"></label>
-        <label class="prod-form__row">Teléfono de contacto <input type="text" id="telefonoContacto" placeholder="+56 9…"></label>
-      </div>
-
-      <div class="pay-modal__actions">
-        <button class="btn btn--ghost" id="entregaCancelar">Cancelar</button>
-        <button class="btn btn--primary" id="entregaSiguiente">Siguiente</button>
-      </div>
-    </div>
-
-    <div id="pasoPago" hidden>
-      <h2>Confirmar pago</h2>
-
-      <label class="prod-form__row">Código de descuento (opcional)
-        <div class="campo-con-boton">
-          <input type="text" id="storeCodigo" placeholder="BIENVENIDA10" style="text-transform:uppercase">
-          <button type="button" id="storeAplicarCodigo" class="btn btn--ghost">Aplicar</button>
-        </div>
-        <span class="pos-extra-msg" id="storeCodigoMsg"></span>
-      </label>
-
-      <p class="pay-modal__total">Total a pagar: <strong id="payTotal">$0</strong></p>
-      <p class="account-hint" id="payPuntosHint"></p>
-
-      <div class="pay-methods">
-        <label class="pay-method">
-          <input type="radio" name="metodo_pago" value="mercadopago" checked>
-          Mercado Pago
-        </label>
-        <label class="pay-method">
-          <input type="radio" name="metodo_pago" value="efectivo_transferencia">
-          Transferencia bancaria
-        </label>
-      </div>
-
-      <div id="payLoading" class="pay-loading" hidden>
-        <div class="spinner"></div>
-        <p>Procesando pago con la pasarela…</p>
-      </div>
-
-      <div id="payResult" class="pay-result" hidden></div>
-
-      <div class="pay-modal__actions">
-        <button class="btn btn--ghost" id="pagoAtras">Atrás</button>
-        <button class="btn btn--primary" id="payConfirm">Pagar ahora</button>
-      </div>
-    </div>
-
-  </div>
-</div>
-
 <script src="/socket.io/socket.io.js"></script>
+<script src="js/carrito.js"></script>
 <script src="js/store.js"></script>
 </body>
 </html>

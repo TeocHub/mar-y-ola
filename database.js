@@ -60,17 +60,31 @@ db.exec(`
   -- Clientes de la tienda online (cuenta propia, separada de "usuarios" del
   -- equipo). Sólo un cliente CON cuenta acumula puntos.
   CREATE TABLE IF NOT EXISTS clientes (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    nombre        TEXT NOT NULL,
-    email         TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    rut           TEXT UNIQUE,             -- para identificarlo en el POS físico
-    telefono      TEXT DEFAULT '',
-    direccion     TEXT DEFAULT '',
-    comuna        TEXT DEFAULT '',
-    puntos        INTEGER NOT NULL DEFAULT 0,
-    activo        INTEGER NOT NULL DEFAULT 1,
-    creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre                TEXT NOT NULL,
+    email                 TEXT UNIQUE NOT NULL,
+    password_hash         TEXT NOT NULL,
+    rut                   TEXT UNIQUE,             -- para identificarlo en el POS físico
+    telefono              TEXT DEFAULT '',
+    direccion             TEXT DEFAULT '',         -- se mantiene por compatibilidad; las direcciones nuevas van en direcciones_cliente
+    comuna                TEXT DEFAULT '',
+    fecha_nacimiento_dia  INTEGER,                 -- 1-31, sin año (privacidad) — para saludos de cumpleaños
+    fecha_nacimiento_mes  INTEGER,                 -- 1-12
+    puntos                INTEGER NOT NULL DEFAULT 0,
+    activo                INTEGER NOT NULL DEFAULT 1,
+    creado_en             TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+
+  -- Direcciones guardadas del cliente (puede tener varias: "Casa", "Trabajo",
+  -- etc.) para no tener que escribirla de nuevo en cada compra.
+  CREATE TABLE IF NOT EXISTS direcciones_cliente (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente_id         INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    etiqueta           TEXT DEFAULT '',    -- "Casa", "Trabajo"...
+    direccion          TEXT NOT NULL,
+    comuna             TEXT DEFAULT '',
+    telefono_contacto  TEXT DEFAULT '',
+    predeterminada     INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS puntos_movimientos (
@@ -153,10 +167,12 @@ db.exec(`
     codigo_descuento_id     INTEGER REFERENCES codigos_descuento(id),
     descuento_codigo_monto  INTEGER NOT NULL DEFAULT 0,
     metodo_entrega          TEXT CHECK (metodo_entrega IN ('retiro','despacho')),
+    nombre_contacto         TEXT DEFAULT '',
     direccion_entrega       TEXT DEFAULT '',
     comuna_entrega          TEXT DEFAULT '',
     telefono_contacto       TEXT DEFAULT '',
-    estado                  TEXT NOT NULL DEFAULT 'pagada' CHECK (estado IN ('pagada','anulada'))
+    estado                  TEXT NOT NULL DEFAULT 'pagada' CHECK (estado IN ('pagada','anulada')),
+    estado_pago             TEXT NOT NULL DEFAULT 'confirmado' -- 'confirmado' | 'pendiente_transferencia' | 'rechazado' (sin CHECK: se valida en la app, ver lib/ventas.js)
   );
 
   CREATE TABLE IF NOT EXISTS venta_items (
@@ -195,12 +211,16 @@ migrarColumna('ventas', 'cliente_id', 'INTEGER REFERENCES clientes(id)');
 migrarColumna('ventas', 'codigo_descuento_id', 'INTEGER REFERENCES codigos_descuento(id)');
 migrarColumna('ventas', 'descuento_codigo_monto', 'INTEGER NOT NULL DEFAULT 0');
 migrarColumna('ventas', 'metodo_entrega', 'TEXT');
+migrarColumna('ventas', 'nombre_contacto', "TEXT DEFAULT ''");
 migrarColumna('ventas', 'direccion_entrega', "TEXT DEFAULT ''");
 migrarColumna('ventas', 'comuna_entrega', "TEXT DEFAULT ''");
 migrarColumna('ventas', 'telefono_contacto', "TEXT DEFAULT ''");
 migrarColumna('venta_items', 'aroma', "TEXT DEFAULT ''");
 migrarColumna('venta_items', 'descuento_unitario', 'INTEGER NOT NULL DEFAULT 0');
 migrarColumna('venta_items', 'descuento_motivo', "TEXT DEFAULT ''");
+migrarColumna('clientes', 'fecha_nacimiento_dia', 'INTEGER');
+migrarColumna('clientes', 'fecha_nacimiento_mes', 'INTEGER');
+migrarColumna('ventas', 'estado_pago', "TEXT NOT NULL DEFAULT 'confirmado'");
 
 // Los índices se crean recién aquí, DESPUÉS de las migraciones: si se
 // crearan junto con las tablas, en una base de datos ya existente (donde
@@ -214,6 +234,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ventas_cierre ON ventas(cierre_id);
   CREATE INDEX IF NOT EXISTS idx_ventas_cliente ON ventas(cliente_id);
   CREATE INDEX IF NOT EXISTS idx_clientes_rut ON clientes(rut);
+  CREATE INDEX IF NOT EXISTS idx_direcciones_cliente ON direcciones_cliente(cliente_id);
 `);
 
 // ---------------------------------------------------------------------------

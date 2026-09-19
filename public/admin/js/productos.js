@@ -45,10 +45,48 @@ async function cargarEtiquetas() {
 
 function renderEtiquetasGrid(seleccionadas = []) {
   etiquetasGrid.innerHTML = etiquetas.map((et) => `
-    <label class="etiqueta-check">
-      <input type="checkbox" value="${et.id}" ${seleccionadas.includes(et.id) ? 'checked' : ''}>
-      ${et.nombre}
-    </label>`).join('') || '<span class="cart-empty">Todavía no hay etiquetas creadas.</span>';
+    <span class="etiqueta-chip">
+      <label class="etiqueta-check" title="Marcar/desmarcar para este producto">
+        <input type="checkbox" value="${et.id}" ${seleccionadas.includes(et.id) ? 'checked' : ''}>
+        ${et.nombre}
+      </label>
+      <button type="button" class="etiqueta-renombrar" data-renombrar="${et.id}" title="Renombrar">✎</button>
+      <button type="button" class="etiqueta-borrar" data-borrar="${et.id}" title="Eliminar etiqueta por completo">✕</button>
+    </span>`).join('') || '<span class="cart-empty">Todavía no hay etiquetas creadas.</span>';
+
+  etiquetasGrid.querySelectorAll('[data-borrar]').forEach((btn) => {
+    btn.addEventListener('click', () => borrarEtiqueta(Number(btn.dataset.borrar)));
+  });
+  etiquetasGrid.querySelectorAll('[data-renombrar]').forEach((btn) => {
+    btn.addEventListener('click', () => renombrarEtiqueta(Number(btn.dataset.renombrar)));
+  });
+}
+
+async function borrarEtiqueta(id) {
+  const et = etiquetas.find((e) => e.id === id);
+  if (!et) return;
+  if (!confirm(`¿Eliminar la etiqueta "${et.nombre}" por completo? Se quitará de todos los productos que la tengan (los productos no se borran, sólo la etiqueta).`)) return;
+  const seleccionadasActuales = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value)).filter((v) => v !== id);
+  await fetch(`/api/admin/etiquetas/${id}`, { method: 'DELETE' });
+  await cargarEtiquetas();
+  renderEtiquetasGrid(seleccionadasActuales);
+}
+
+async function renombrarEtiqueta(id) {
+  const et = etiquetas.find((e) => e.id === id);
+  if (!et) return;
+  const nuevoNombre = prompt('Nuevo nombre para la etiqueta:', et.nombre);
+  if (!nuevoNombre || !nuevoNombre.trim() || nuevoNombre.trim() === et.nombre) return;
+  const seleccionadasActuales = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value));
+  const res = await fetch(`/api/admin/etiquetas/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre: nuevoNombre.trim() }),
+  });
+  const data = await res.json();
+  if (!data.ok) { alert(data.error || 'No se pudo renombrar.'); return; }
+  await cargarEtiquetas();
+  renderEtiquetasGrid(seleccionadasActuales);
 }
 
 document.getElementById('btnCrearEtiqueta').addEventListener('click', async () => {

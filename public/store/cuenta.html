@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mi cuenta · Mar y Ola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/store.css">
+</head>
+<body>
+
+<header class="store-header">
+  <a href="/" class="brand__mark">Mar<span class="brand__wave">~</span>Ola</a>
+  <p class="store-header__titulo">Tienda Web</p>
+  <a href="index.html" class="account-toggle" style="margin-left:auto;">Volver a la tienda</a>
+</header>
+
+<main class="pagina-ancha">
+
+  <section class="tarjeta" style="margin-bottom:20px; text-align:center;">
+    <p class="tarjeta__subtitulo" style="margin-bottom:6px;">Puntos acumulados</p>
+    <p style="font-family:var(--font-display); font-size:2.4rem; color:var(--ocean-900); margin:0;" id="puntosLabel">0</p>
+    <p class="pos-extra-msg">Puedes canjearlos en tienda física — pronto habrá más formas de usarlos.</p>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:20px;">
+    <h1 style="font-size:1.2rem;">Mis datos</h1>
+    <form id="perfilForm">
+      <label class="prod-form__row">Nombre
+        <input type="text" id="pNombre" required>
+      </label>
+      <label class="prod-form__row">Correo
+        <input type="email" id="pEmail" disabled>
+      </label>
+      <div class="prod-form__grid-2">
+        <label class="prod-form__row">Teléfono
+          <input type="text" id="pTelefono" placeholder="+56 9…">
+        </label>
+        <label class="prod-form__row">RUT
+          <input type="text" id="pRut" placeholder="12345678-9">
+        </label>
+      </div>
+      <div class="prod-form__grid-2">
+        <label class="prod-form__row">Día de nacimiento
+          <input type="number" id="pDia" min="1" max="31" placeholder="Día">
+        </label>
+        <label class="prod-form__row">Mes de nacimiento
+          <select id="pMes">
+            <option value="">Mes</option>
+            <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+            <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+            <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+            <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+          </select>
+        </label>
+      </div>
+      <p class="pos-extra-msg" id="perfilMsg"></p>
+      <button type="submit" class="btn btn--primary">Guardar cambios</button>
+    </form>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:20px;">
+    <h1 style="font-size:1.2rem;">Cambiar contraseña</h1>
+    <form id="passwordForm">
+      <div class="prod-form__grid-2">
+        <label class="prod-form__row">Contraseña actual
+          <input type="password" id="passActual" required>
+        </label>
+        <label class="prod-form__row">Contraseña nueva (mín. 6)
+          <input type="password" id="passNueva" required minlength="6">
+        </label>
+      </div>
+      <p class="pos-extra-msg" id="passMsg"></p>
+      <button type="submit" class="btn btn--ghost">Cambiar contraseña</button>
+    </form>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:20px;">
+    <h1 style="font-size:1.2rem;">Mis direcciones</h1>
+    <p class="tarjeta__subtitulo">Guarda las direcciones que más usas para elegirlas rápido al pagar.</p>
+
+    <div id="direccionesLista"></div>
+
+    <details style="margin-top:14px;">
+      <summary style="cursor:pointer; color:var(--brass); font-weight:600; font-size:0.85rem;">+ Agregar dirección nueva</summary>
+      <form id="direccionForm" style="margin-top:14px;">
+        <div class="prod-form__grid-2">
+          <label class="prod-form__row">Etiqueta (ej: Casa, Trabajo)
+            <input type="text" id="dEtiqueta">
+          </label>
+          <label class="prod-form__row">Teléfono de contacto
+            <input type="text" id="dTelefono">
+          </label>
+        </div>
+        <label class="prod-form__row">Dirección
+          <input type="text" id="dDireccion" required>
+        </label>
+        <label class="prod-form__row">Comuna
+          <input type="text" id="dComuna">
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:14px;">
+          <input type="checkbox" id="dPredeterminada"> Usar como dirección predeterminada
+        </label>
+        <p class="pos-extra-msg" id="direccionMsg"></p>
+        <button type="submit" class="btn btn--primary">Guardar dirección</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="tarjeta">
+    <h1 style="font-size:1.2rem;">Sesión</h1>
+    <button class="btn btn--ghost" id="logoutBtn">Cerrar sesión</button>
+  </section>
+
+</main>
+
+<script src="js/cuenta.js"></script>
+</body>
+</html>

@@ -304,7 +304,113 @@ si prefieres otro criterio, se ajusta fácil en `public/admin/js/reportes.js`
    funciones `datetime('now','localtime')` a su equivalente `NOW()`.
 5. Restringe `cors: { origin: '*' }` en `server.js` a los tres dominios reales.
 
-## 16. Lector de código de barras
+## 16. Correcciones de esta sesión
+
+- **Login no redirigía**: ya estaba resuelto (`trust proxy` + cookie
+  `secure: 'auto'` en `server.js`), verificado de nuevo.
+- **Reportes "sólo semana actual"**: la lógica de fechas estaba bien (la
+  probé a mano con la zona horaria de Chile), pero el código no mostraba
+  errores del servidor — si una consulta más amplia fallaba, la tabla se
+  quedaba pegada con los últimos datos que sí cargaron, dando la sensación
+  de que "no cambia nada". Ahora `public/admin/js/reportes.js` muestra
+  cualquier error de forma visible (banner rojo) en vez de fallar en
+  silencio. Si sigue sin mostrar datos para períodos amplios, avísame qué
+  dice ese banner.
+- **Botón de exportar base de datos mal diagramado**: `admin.css` (a
+  diferencia de `store.css`/`style.css`) nunca reseteaba el estilo por
+  defecto de `<a>` — quedaba con `display: inline` del navegador, por lo que
+  cualquier botón hecho con `<a class="btn ...">` en el admin se veía roto.
+  Corregido para todos los botones del admin, no sólo ese.
+- **Categorías (etiquetas) que no se podían borrar**: ahora se pueden
+  renombrar (✎) o eliminar (✕) desde **Productos**, junto a cada etiqueta.
+  Eliminar una etiqueta la quita de los productos que la tenían, pero no
+  borra los productos.
+- **Roles**: un `vendedor` ahora sólo ve/puede abrir POS y Productos —
+  Panel del dueño, Clientes, Descuentos y Reportes quedan reservados al rol
+  `admin`, tanto en las páginas (redirige si intenta entrar) como en la API
+  (responde 403). Ver `server.js` (`PAGINAS_SOLO_ADMIN`) y
+  `routes/api.routes.js` (`requireAdminRol('admin')`).
+
+## 17. Tienda multi-página (ya no todo en un popup)
+
+La tienda pasó de ser una sola página con modales a un sitio de verdad:
+
+| Página | Qué hace |
+|---|---|
+| `index.html` | Catálogo principal: recuadros de categoría (más grandes ahora), destacados, catálogo por departamento |
+| `buscar.html` | Búsqueda avanzada: texto, precio mín/máx, tipo de cera, aroma, departamento — combinables |
+| `producto.html?id=N` | Ficha de un producto: foto, descripción, precio, cantidad, agregar al carrito |
+| `login.html` / `registro.html` | Iniciar sesión y crear cuenta, **por separado** (ya no son pestañas de un mismo popup) |
+| `cuenta.html` | Editar datos, cumpleaños, direcciones guardadas, ver puntos |
+| `checkout.html` | Compra paso a paso: 1) productos → 2) entrega → 3) pago |
+
+El carrito ahora vive en `localStorage` (`public/store/js/carrito.js`), no en
+una variable de memoria — por eso sobrevive al cambiar de página. Guarda
+sólo `{producto_id: cantidad}`; el precio y stock se piden siempre al
+servidor (`GET /api/productos/lote?ids=...`), así nunca muestra un precio
+viejo.
+
+## 18. Búsqueda avanzada y "¿quisiste decir...?"
+
+- `GET /api/productos/filtrar` combina precio mínimo/máximo, departamento,
+  etiqueta (tipo de cera/material) y aroma — todos opcionales y combinables.
+- `GET /api/productos/buscar?q=` es la búsqueda simple por texto. Si no
+  encuentra nada, `lib/busqueda.js` calcula por distancia de Levenshtein
+  (escrita a mano, sin dependencias) el producto más parecido entre nombre,
+  aroma y categoría, y lo sugiere como "¿Quisiste decir...?". Si nada se
+  parece lo suficiente, dice claramente que no hay resultados en vez de
+  sugerir algo al azar.
+
+## 19. Cuentas separadas, captcha y perfil del cliente
+
+- **Login y registro son páginas separadas** (`login.html` / `registro.html`),
+  no pestañas del mismo formulario.
+- **Verificación humana** en el registro: una suma simple ("¿Cuánto es 4 +
+  7?"), generada y verificada en el servidor (`lib/auth.js`:
+  `generarCaptcha`/`verificarCaptcha`), de un solo uso. No es un reCAPTCHA de
+  verdad (eso necesitaría una cuenta y claves de Google) pero frena scripts
+  genéricos de creación masiva de cuentas, que es el riesgo real acá.
+- **Perfil editable** (`cuenta.html`): nombre, teléfono, RUT, día y mes de
+  cumpleaños (sin año, a propósito — no se pide ni se guarda), cambio de
+  contraseña.
+- **Direcciones guardadas**: un cliente puede guardar varias (`direcciones_cliente`),
+  marcar una como predeterminada, y elegirlas directamente al pagar en vez
+  de escribirlas de nuevo cada vez.
+
+## 20. Checkout paso a paso (página propia, no popup)
+
+`checkout.html` tiene tres pasos con su propio indicador visual:
+
+1. **Productos** — revisar cantidades, quitar ítems, ver subtotal.
+2. **Entrega** — Retiro en tienda (pide nombre y teléfono de quien retira, y
+   muestra la dirección de Galería La Bota) o Despacho (si el cliente tiene
+   sesión iniciada, puede elegir una dirección guardada o escribir una
+   nueva; siempre pide nombre y teléfono de contacto).
+3. **Pago** — código de descuento opcional, y elegir entre tarjeta (pasarela
+   simulada, como antes) o **transferencia bancaria**.
+
+### Flujo de transferencia bancaria
+
+Como una transferencia no se puede confirmar al instante (a diferencia de
+una tarjeta), el pedido queda registrado con `estado_pago = 'pendiente_transferencia'`:
+el stock se reserva de inmediato (para no sobrevender), pero **los puntos
+recién se otorgan cuando el equipo confirma el pago** desde **Clientes** en
+el admin (sección "Transferencias por confirmar", con botones Confirmar/
+Rechazar — rechazar repone el stock automáticamente).
+
+Después de confirmar el pedido, se muestra un botón para enviar el
+comprobante por WhatsApp con el número de pedido y el total ya escritos en
+el mensaje.
+
+> **Debes completar tres cosas a mano, marcadas como placeholder:**
+> 1. Los datos bancarios reales en `public/store/checkout.html`
+>    (busca `datos-transferencia` — banco, tipo de cuenta, número, RUT, correo).
+> 2. El número de WhatsApp real en `public/store/js/checkout.js`
+>    (constante `WHATSAPP_NUMERO`, formato `56912345678` sin `+` ni espacios).
+> 3. La dirección/horario de retiro en el paso 2 del mismo `checkout.html`
+>    (busca `direccion-tienda`).
+
+## 21. Lector de código de barras
 
 `public/admin/js/scanner.js` deja listo un input oculto que detecta ráfagas
 de tecleo típicas de un lector de mano (que actúa como teclado). Al escanear
@@ -313,31 +419,24 @@ producto vía `GET /api/productos/codigo/:codigo` y lo agrega al carrito (si
 pertenece al departamento activo del POS). Si en el futuro usas una
 cámara/app de escaneo, sólo necesitas llamar a esa misma función.
 
-## 17. Pendientes conocidos (a definir contigo)
+## 22. Pendientes conocidos (a definir contigo)
 
-- **Rediseño visual — YA IMPLEMENTADO**: landing (`index.html`), `decoarte.html`
-  y `candeleria.html` en `public/main/`, y el rebranding completo de
-  `public/store/index.html` (recuadros de cera, destacados, categorías) según
-  tus wireframes. Quedan marcados con `[Placeholder — ...]` los textos que
-  todavía no están definidos (la frase de portada, la historia corta, textos
-  de aromas/formato de cada colección, horarios, dirección exacta del
-  Atelier) — búscalos con `grep -rn "Placeholder" public/main` para
-  encontrarlos todos rápido y reemplazarlos cuando los tengan listos.
-- **"Historia Mar y Ola"**: sección completa pendiente de definir contigo y
-  la dueña antes de maquetarla (hoy la landing sólo tiene el resumen corto
-  como placeholder, enlazando a nada todavía).
-- **Fotos reales**: todos los `.foto-placeholder` (foto de la dueña,
-  carrusel, cada colección de Decoarte, Ceras/Pabilos/Aromas de Candelería)
-  están listos para reemplazarse por `<img>` reales apenas tengan el
-  material fotográfico — el diseño y los tamaños ya están pensados para eso.
-- **Nuevos endpoints públicos usados por el rebranding de la tienda**:
-  `GET /api/productos/destacados` (más vendidos en 30 días, con respaldo a
-  "más recientes" si la tienda es nueva) y `GET /api/productos/buscar?q=`
-  (buscador del header).
-- **Pasarela de pago real**: tanto la tienda como el POS *simulan* la
-  aprobación del pago. Integrar el SDK/webhook real de Mercado Pago o Webpay
-  reemplaza sólo el bloque marcado como "simulación" en
-  `routes/api.routes.js` y `public/store/js/store.js`.
-- **Canje de puntos**: la acumulación ya funciona; falta definir y construir
-  qué se puede canjear.
-- **Sesiones en memoria**: ver limitación conocida en la sección 10.
+- **Datos bancarios, WhatsApp y horarios/dirección de retiro**: ver los tres
+  placeholders listados en la sección 20 — son datos reales del negocio que
+  sólo tú tienes.
+- **Rediseño visual de landing/Decoarte/Candelería**: hecho en una sesión
+  anterior; quedan placeholders de texto marcados con `[Placeholder — ...]`
+  — corre `grep -rn "Placeholder" public/main` para encontrarlos todos.
+- **"Historia Mar y Ola"**: sección pendiente de definir contigo y la dueña.
+- **Fotos reales**: todos los `.foto-placeholder` (dueña, carrusel,
+  colecciones, productos) están listos para reemplazarse por `<img>` reales.
+- **Pasarela de pago real**: la opción "tarjeta" de la tienda y el
+  Mercado Pago del POS siguen *simulando* la aprobación. Integrar el
+  SDK/webhook real reemplaza el bloque marcado como "simulación" en
+  `routes/api.routes.js` y `public/store/js/checkout.js`.
+- **Canje de puntos**: la acumulación funciona (incluida la transferencia
+  pendiente); falta definir y construir qué se puede canjear.
+- **Sesiones en memoria**: se pierden en cada reinicio del servidor (ver
+  sección 10) — no borra datos, sólo obliga a volver a iniciar sesión.
+- **Captcha simple**: una suma, no un reCAPTCHA real (ver sección 19) — es
+  suficiente para bots genéricos, no para un ataque dirigido.

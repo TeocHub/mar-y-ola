@@ -110,14 +110,43 @@ async function cargarReportes() {
   const agrupar_por = fAgrupar.value;
 
   document.getElementById('rankingTitulo').textContent = agrupar_por === 'aroma' ? 'Ranking de aromas' : 'Ranking de productos';
+  mostrarErrorReportes('');
 
-  const [ranking, tendencia] = await Promise.all([
-    fetch(`/api/admin/reportes/ranking?desde=${rango.desde}&hasta=${rango.hasta}&departamento=${departamento}&agrupar_por=${agrupar_por}`).then((r) => r.json()),
-    fetch(`/api/admin/reportes/tendencia?desde=${rango.desde}&hasta=${rango.hasta}&departamento=${departamento}&agrupacion=mes`).then((r) => r.json()),
-  ]);
+  try {
+    const [resRanking, resTendencia] = await Promise.all([
+      fetch(`/api/admin/reportes/ranking?desde=${rango.desde}&hasta=${rango.hasta}&departamento=${departamento}&agrupar_por=${agrupar_por}`),
+      fetch(`/api/admin/reportes/tendencia?desde=${rango.desde}&hasta=${rango.hasta}&departamento=${departamento}&agrupacion=mes`),
+    ]);
 
-  pintarRanking(ranking);
-  pintarTendencia(tendencia);
+    const ranking = await resRanking.json();
+    const tendencia = await resTendencia.json();
+
+    if (!resRanking.ok || !resTendencia.ok) {
+      const error = (ranking && ranking.error) || (tendencia && tendencia.error) || 'Ocurrió un error al pedir el reporte.';
+      throw new Error(error);
+    }
+
+    pintarRanking(ranking);
+    pintarTendencia(tendencia);
+  } catch (err) {
+    console.error('[reportes] error al cargar:', err);
+    mostrarErrorReportes(err.message || 'No se pudo cargar el reporte. Revisa la consola del navegador (F12) para más detalle.');
+  }
+}
+
+function mostrarErrorReportes(mensaje) {
+  let banner = document.getElementById('reportesError');
+  if (!mensaje) {
+    if (banner) banner.remove();
+    return;
+  }
+  if (!banner) {
+    banner = document.createElement('p');
+    banner.id = 'reportesError';
+    banner.className = 'reportes-error';
+    rangoTexto.insertAdjacentElement('afterend', banner);
+  }
+  banner.textContent = mensaje;
 }
 
 function pintarRanking(filas) {

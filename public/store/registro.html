@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Crear cuenta · Mar y Ola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/store.css">
+</head>
+<body>
+
+<header class="store-header">
+  <a href="/" class="brand__mark">Mar<span class="brand__wave">~</span>Ola</a>
+  <p class="store-header__titulo">Tienda Web</p>
+  <a href="index.html" class="account-toggle" style="margin-left:auto;">Volver a la tienda</a>
+</header>
+
+<main class="pagina-angosta">
+  <div class="tarjeta">
+    <h1>Crear cuenta</h1>
+    <p class="tarjeta__subtitulo">Regístrate para acumular puntos y guardar tus direcciones de envío.</p>
+
+    <form id="registroForm">
+      <label class="prod-form__row">Nombre
+        <input type="text" id="regNombre" required>
+      </label>
+      <label class="prod-form__row">Correo
+        <input type="email" id="regEmail" required autocomplete="username">
+      </label>
+      <label class="prod-form__row">Contraseña (mínimo 6 caracteres)
+        <input type="password" id="regPassword" required minlength="6" autocomplete="new-password">
+      </label>
+      <label class="prod-form__row">RUT (opcional — para comprar y sumar puntos en tienda física)
+        <input type="text" id="regRut" placeholder="12345678-9">
+      </label>
+      <label class="prod-form__row">Teléfono (opcional)
+        <input type="text" id="regTelefono" placeholder="+56 9…">
+      </label>
+
+      <label class="prod-form__row">
+        <span id="captchaPregunta">Cargando verificación…</span>
+        <input type="number" id="captchaRespuesta" required placeholder="Tu respuesta">
+      </label>
+
+      <p class="pos-extra-msg" id="regMsg"></p>
+      <button type="submit" class="btn btn--primary btn--block">Crear cuenta</button>
+    </form>
+
+    <p class="tarjeta__pie">¿Ya tienes cuenta? <a href="login.html">Iniciar sesión</a></p>
+  </div>
+</main>
+
+<script src="js/registro-cliente.js"></script>
+</body>
+</html>

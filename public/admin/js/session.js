@@ -6,12 +6,31 @@
 // server.js), esto es sólo una comprobación extra + la UI de logout.
 // -----------------------------------------------------------------------------
 (function () {
+  const PAGINAS_SOLO_ADMIN = ['dashboard.html', 'clientes.html', 'descuentos.html', 'reportes.html'];
+
   async function verificarSesion() {
     try {
       const res = await fetch('/api/auth/admin/sesion');
       const data = await res.json();
-      if (!data.admin) window.location.href = 'login.html';
+      if (!data.admin) { window.location.href = 'login.html'; return; }
+      aplicarPermisosPorRol(data.admin.rol);
     } catch (err) { /* si falla la red, no forzamos nada */ }
+  }
+
+  // Un vendedor sólo debería ver lo que puede usar: POS y Productos. El
+  // servidor ya bloquea el acceso real (ver server.js); esto es sólo para
+  // que la interfaz no le muestre botones/enlaces a páginas que igual no
+  // podría abrir.
+  function aplicarPermisosPorRol(rol) {
+    if (rol === 'admin') return;
+    document.querySelectorAll('a[href]').forEach((a) => {
+      const href = a.getAttribute('href').split('#')[0];
+      if (PAGINAS_SOLO_ADMIN.includes(href)) a.remove();
+    });
+    document.querySelectorAll('button[id^="ir"]').forEach((btn) => {
+      const destino = { irDashboard: 'dashboard.html', irClientes: 'clientes.html', irDescuentos: 'descuentos.html', irReportes: 'reportes.html' }[btn.id];
+      if (destino) btn.remove();
+    });
   }
 
   function agregarBotonSalir() {

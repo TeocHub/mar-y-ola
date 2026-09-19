@@ -6,10 +6,11 @@
 // -----------------------------------------------------------------------------
 const express = require('express');
 const { db } = require('../database');
-const { realizarVenta, StockInsuficienteError } = require('../lib/ventas');
+const { realizarVenta, confirmarPagoPendiente, rechazarPagoPendiente, StockInsuficienteError } = require('../lib/ventas');
 const { resumenCajaAbierta, cerrarCaja } = require('../lib/caja');
 const { rankingVentas, tendencia } = require('../lib/reportes');
 const { validarYCalcularDescuento, CodigoInvalidoError } = require('../lib/descuentos');
+const { sugerirProducto } = require('../lib/busqueda');
 const { requireAdminSession, requireAdminRol } = require('../lib/auth');
 
 module.exports = function apiRoutes(io) {
@@ -66,15 +67,54 @@ module.exports = function apiRoutes(io) {
     res.json(recientes);
   });
 
-  // GET /api/productos/buscar?q=  — para el buscador de la tienda
+  // GET /api/productos/buscar?q=  — para el buscador de la tienda. Si no hay
+  // resultados exactos, sugiere el producto más parecido ("¿quisiste decir...?")
+  // en vez de dejar al cliente en un callejón sin salida.
   router.get('/productos/buscar', (req, res) => {
-    const q = `%${req.query.q || ''}%`;
+    const termino = req.query.q || '';
+    const q = `%${termino}%`;
     const productos = db.prepare(`
       SELECT * FROM productos
       WHERE activo = 1 AND (nombre LIKE ? OR aroma LIKE ? OR categoria LIKE ?)
       ORDER BY nombre LIMIT 40
     `).all(q, q, q);
-    res.json(productos);
+
+    if (productos.length > 0) return res.json({ resultados: productos, sugerencia: null });
+
+    const sugerencia = termino.trim() ? sugerirProducto(db, termino) : null;
+    res.json({ resultados: [], sugerencia });
+  });
+
+  // GET /api/productos/filtrar — buscador avanzado: rango de precio, tipo de
+  // cera/material (etiqueta), aroma y/o texto libre, combinables entre sí.
+  router.get('/productos/filtrar', (req, res) => {
+    const { precio_min, precio_max, departamento, etiqueta, aroma, q } = req.query;
+    const condiciones = ['p.activo = 1'];
+    const params = [];
+
+    if (precio_min) { condiciones.push('p.precio >= ?'); params.push(Number(precio_min)); }
+    if (precio_max) { condiciones.push('p.precio <= ?'); params.push(Number(precio_max)); }
+    if (departamento) { condiciones.push('p.departamento = ?'); params.push(departamento); }
+    if (aroma) { condiciones.push('p.aroma LIKE ?'); params.push(`%${aroma}%`); }
+    if (q) { condiciones.push('(p.nombre LIKE ? OR p.categoria LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
+
+    let sql = `SELECT DISTINCT p.* FROM productos p`;
+    if (etiqueta) sql += ` JOIN producto_etiquetas pe ON pe.producto_id = p.id JOIN etiquetas e ON e.id = pe.etiqueta_id AND e.nombre = ? COLLATE NOCASE`;
+    if (etiqueta) params.unshift(etiqueta); // el JOIN va antes del WHERE en el orden de bind
+
+    sql += ` WHERE ${condiciones.join(' AND ')} ORDER BY p.nombre`;
+
+    res.json(db.prepare(sql).all(...params));
+  });
+
+  // GET /api/productos/lote?ids=1,2,3 — trae varios productos de una vez (lo
+  // usa el carrito, que vive en localStorage y necesita reconstruir precios
+  // y stock actuales en cualquier página de la tienda).
+  router.get('/productos/lote', (req, res) => {
+    const ids = String(req.query.ids || '').split(',').map((s) => Number(s.trim())).filter(Number.isInteger);
+    if (ids.length === 0) return res.json([]);
+    const marcadores = ids.map(() => '?').join(',');
+    res.json(db.prepare(`SELECT * FROM productos WHERE id IN (${marcadores})`).all(...ids));
   });
 
 
@@ -114,13 +154,28 @@ module.exports = function apiRoutes(io) {
     }
   });
 
+  // GET /api/productos/:id — página de producto individual. Va DESPUÉS de
+  // todas las rutas /productos/<palabra literal> de arriba (agrupados,
+  // destacados, buscar, filtrar, lote, codigo/:x, etiqueta/:x) — si fuera
+  // la primera, Express confundiría esas palabras con un :id.
+  router.get('/productos/:id', (req, res) => {
+    const producto = db.prepare('SELECT * FROM productos WHERE id = ? AND activo = 1').get(req.params.id);
+    if (!producto) return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
+    const etiquetas = db.prepare(`
+      SELECT e.nombre FROM etiquetas e
+      JOIN producto_etiquetas pe ON pe.etiqueta_id = e.id
+      WHERE pe.producto_id = ?
+    `).all(req.params.id).map((r) => r.nombre);
+    res.json({ ...producto, etiquetas });
+  });
+
   // ---------------------------------------------------------------------
   // VENTA ONLINE — store.maryola.cl
   // Simula la pasarela de pago (Mercado Pago / Webpay) con una resolución
   // aprobada tras un breve delay, luego descuenta stock real.
   // ---------------------------------------------------------------------
   router.post('/store/checkout', (req, res) => {
-    const { items, metodo_pago, codigo_descuento, metodo_entrega, direccion_entrega, comuna_entrega, telefono_contacto } = req.body;
+    const { items, metodo_pago, codigo_descuento, metodo_entrega, nombre_contacto, direccion_entrega, comuna_entrega, telefono_contacto } = req.body;
     // El cliente SIEMPRE se toma de la sesión, nunca de lo que mande el body
     // — así nadie puede sumarle puntos a otra cuenta falseando un cliente_id.
     const cliente_id = (req.session && req.session.cliente) ? req.session.cliente.id : null;
@@ -133,6 +188,7 @@ module.exports = function apiRoutes(io) {
         cliente_id,
         codigo_descuento,
         metodo_entrega,
+        nombre_contacto,
         direccion_entrega,
         comuna_entrega,
         telefono_contacto,
@@ -177,7 +233,7 @@ module.exports = function apiRoutes(io) {
   // ---------------------------------------------------------------------
   // DASHBOARD DEL DUEÑO — cuadre de caja del día
   // ---------------------------------------------------------------------
-  router.get('/admin/dashboard/resumen', (req, res) => {
+  router.get('/admin/dashboard/resumen', requireAdminRol('admin'), (req, res) => {
     const hoy = db.prepare(`
       SELECT
         COALESCE(SUM(CASE WHEN metodo_pago = 'mercadopago' THEN total END), 0) AS total_mercadopago,
@@ -325,7 +381,7 @@ module.exports = function apiRoutes(io) {
   // Cerrar uno NUNCA cierra ni mezcla las ventas del otro.
   // ===========================================================================
 
-  router.get('/admin/caja/resumen', (req, res) => {
+  router.get('/admin/caja/resumen', requireAdminRol('admin'), (req, res) => {
     const { departamento } = req.query;
     if (!['decoarte', 'candeleria'].includes(departamento)) {
       return res.status(400).json({ ok: false, error: 'Debes indicar departamento=decoarte o departamento=candeleria.' });
@@ -333,7 +389,7 @@ module.exports = function apiRoutes(io) {
     res.json(resumenCajaAbierta(db, departamento));
   });
 
-  router.post('/admin/caja/cerrar', (req, res) => {
+  router.post('/admin/caja/cerrar', requireAdminRol('admin'), (req, res) => {
     const { departamento, cerrado_por, notas } = req.body;
     try {
       const cierre = cerrarCaja(db, io, { departamento, cerrado_por: cerrado_por || null, notas: notas || '' });
@@ -343,7 +399,7 @@ module.exports = function apiRoutes(io) {
     }
   });
 
-  router.get('/admin/caja/historial', (req, res) => {
+  router.get('/admin/caja/historial', requireAdminRol('admin'), (req, res) => {
     const { departamento, limite = 30 } = req.query;
     const historial = departamento
       ? db.prepare('SELECT * FROM cierres_caja WHERE departamento = ? ORDER BY id DESC LIMIT ?').all(departamento, Number(limite))
@@ -356,7 +412,7 @@ module.exports = function apiRoutes(io) {
   // decidir qué reponer o priorizar según semana, mes, temporada o semestre.
   // ===========================================================================
 
-  router.get('/admin/reportes/ranking', (req, res) => {
+  router.get('/admin/reportes/ranking', requireAdminRol('admin'), (req, res) => {
     const { desde, hasta, departamento, agrupar_por } = req.query;
     if (!desde || !hasta) return res.status(400).json({ ok: false, error: 'Debes indicar desde y hasta (YYYY-MM-DD).' });
     const filas = rankingVentas(db, {
@@ -367,7 +423,7 @@ module.exports = function apiRoutes(io) {
     res.json(filas);
   });
 
-  router.get('/admin/reportes/tendencia', (req, res) => {
+  router.get('/admin/reportes/tendencia', requireAdminRol('admin'), (req, res) => {
     const { desde, hasta, departamento, agrupacion } = req.query;
     if (!desde || !hasta) return res.status(400).json({ ok: false, error: 'Debes indicar desde y hasta (YYYY-MM-DD).' });
     const filas = tendencia(db, {
@@ -383,7 +439,7 @@ module.exports = function apiRoutes(io) {
   // los datos de contacto y despacho y pueda escribirles.
   // ===========================================================================
 
-  router.get('/admin/clientes', (req, res) => {
+  router.get('/admin/clientes', requireAdminRol('admin'), (req, res) => {
     const { q } = req.query;
     const clientes = q
       ? db.prepare(`
@@ -416,10 +472,10 @@ module.exports = function apiRoutes(io) {
   // PEDIDOS — ventas online con sus datos de entrega, para hacer el despacho
   // y contactar al cliente.
   // ===========================================================================
-  router.get('/admin/pedidos', (req, res) => {
+  router.get('/admin/pedidos', requireAdminRol('admin'), (req, res) => {
     const pedidos = db.prepare(`
-      SELECT v.id, v.fecha, v.total, v.metodo_pago, v.metodo_entrega, v.direccion_entrega,
-             v.comuna_entrega, v.telefono_contacto, v.estado,
+      SELECT v.id, v.fecha, v.total, v.metodo_pago, v.metodo_entrega, v.nombre_contacto, v.direccion_entrega,
+             v.comuna_entrega, v.telefono_contacto, v.estado, v.estado_pago,
              c.nombre AS cliente_nombre, c.email AS cliente_email
       FROM ventas v
       LEFT JOIN clientes c ON c.id = v.cliente_id
@@ -430,7 +486,21 @@ module.exports = function apiRoutes(io) {
     res.json(pedidos);
   });
 
-  router.get('/admin/pedidos/:id', (req, res) => {
+  // Transferencias bancarias online a la espera de que el equipo verifique
+  // el comprobante recibido por WhatsApp. Va ANTES de /admin/pedidos/:id,
+  // si no Express tomaría "pendientes" como si fuera un :id.
+  router.get('/admin/pedidos/pendientes', requireAdminRol('admin'), (req, res) => {
+    const pendientes = db.prepare(`
+      SELECT v.id, v.fecha, v.total, v.nombre_contacto, v.telefono_contacto,
+             c.nombre AS cliente_nombre, c.email AS cliente_email, c.telefono AS cliente_telefono
+      FROM ventas v LEFT JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.canal = 'store' AND v.estado_pago = 'pendiente_transferencia'
+      ORDER BY v.id ASC
+    `).all();
+    res.json(pendientes);
+  });
+
+  router.get('/admin/pedidos/:id', requireAdminRol('admin'), (req, res) => {
     const pedido = db.prepare(`
       SELECT v.*, c.nombre AS cliente_nombre, c.email AS cliente_email, c.telefono AS cliente_telefono
       FROM ventas v LEFT JOIN clientes c ON c.id = v.cliente_id
@@ -441,10 +511,28 @@ module.exports = function apiRoutes(io) {
     res.json({ ...pedido, items });
   });
 
+  router.post('/admin/pedidos/:id/confirmar-pago', requireAdminRol('admin'), (req, res) => {
+    try {
+      const resultado = confirmarPagoPendiente(db, io, req.params.id);
+      res.json({ ok: true, ...resultado });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
+  router.post('/admin/pedidos/:id/rechazar-pago', requireAdminRol('admin'), (req, res) => {
+    try {
+      const resultado = rechazarPagoPendiente(db, io, req.params.id);
+      res.json({ ok: true, ...resultado });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
   // ===========================================================================
   // CÓDIGOS DE DESCUENTO
   // ===========================================================================
-  router.get('/admin/codigos', (req, res) => {
+  router.get('/admin/codigos', requireAdminRol('admin'), (req, res) => {
     res.json(db.prepare('SELECT * FROM codigos_descuento ORDER BY id DESC').all());
   });
 
@@ -491,11 +579,41 @@ module.exports = function apiRoutes(io) {
       const tipo = req.body.tipo === 'material' ? 'material' : 'coleccion';
       if (!nombre) throw new Error('El nombre de la etiqueta es obligatorio.');
       const info = db.prepare('INSERT INTO etiquetas (nombre, tipo) VALUES (?, ?)').run(nombre, tipo);
+      io.emit('catalogo:actualizado');
       res.status(201).json({ ok: true, etiqueta: { id: info.lastInsertRowid, nombre, tipo } });
     } catch (err) {
       const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ya existe una etiqueta con ese nombre.' : err.message;
       res.status(400).json({ ok: false, error: msg });
     }
+  });
+
+  // Renombrar una etiqueta (o cambiarle el tipo material/colección) — se
+  // refleja de inmediato en todos los productos que ya la tenían asignada,
+  // porque productos_etiquetas guarda el id, no el texto.
+  router.put('/admin/etiquetas/:id', (req, res) => {
+    const existente = db.prepare('SELECT * FROM etiquetas WHERE id = ?').get(req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Etiqueta no encontrada.' });
+    try {
+      const nombre = req.body.nombre !== undefined ? String(req.body.nombre).trim() : existente.nombre;
+      const tipo = req.body.tipo === 'material' || req.body.tipo === 'coleccion' ? req.body.tipo : existente.tipo;
+      if (!nombre) throw new Error('El nombre de la etiqueta es obligatorio.');
+      db.prepare('UPDATE etiquetas SET nombre = ?, tipo = ? WHERE id = ?').run(nombre, tipo, req.params.id);
+      io.emit('catalogo:actualizado');
+      res.json({ ok: true, etiqueta: { id: Number(req.params.id), nombre, tipo } });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ya existe otra etiqueta con ese nombre.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  // Eliminar una etiqueta por completo (se quita de cualquier producto que la
+  // tuviera asignada — no borra los productos, sólo el vínculo).
+  router.delete('/admin/etiquetas/:id', (req, res) => {
+    const existente = db.prepare('SELECT * FROM etiquetas WHERE id = ?').get(req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Etiqueta no encontrada.' });
+    db.prepare('DELETE FROM etiquetas WHERE id = ?').run(req.params.id); // producto_etiquetas cae por ON DELETE CASCADE
+    io.emit('catalogo:actualizado');
+    res.json({ ok: true });
   });
 
   router.get('/admin/productos/:id/etiquetas', (req, res) => {

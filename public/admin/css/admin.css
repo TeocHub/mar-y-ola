@@ -23,12 +23,13 @@ body { margin: 0; font-family: var(--font-body); background: var(--sand-50); col
 h1, h2 { font-family: var(--font-display); color: var(--ocean-900); margin: 0; }
 table { border-collapse: collapse; width: 100%; }
 button { font-family: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
 
 .brand__mark { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; color: var(--ocean-900); text-decoration: none; }
 .brand__mark--small { font-size: 1.1rem; }
 .brand__wave { color: var(--brass); font-style: italic; }
 
-.btn { border: none; border-radius: var(--radius); padding: 12px 20px; font-weight: 600; font-size: 0.9rem; }
+.btn { display: inline-block; border: none; border-radius: var(--radius); padding: 12px 20px; font-weight: 600; font-size: 0.9rem; text-align: center; line-height: 1.2; }
 .btn--primary { background: var(--brass); color: var(--white); }
 .btn--primary:disabled { background: var(--sand-200); color: var(--ink-soft); cursor: not-allowed; }
 .btn--ghost { background: transparent; border: 1px solid var(--sand-200); color: var(--ink); }
@@ -186,11 +187,19 @@ button { font-family: inherit; cursor: pointer; }
 .prod-form__msg--ok { color: var(--ok); }
 .prod-form__msg--error { color: var(--danger); }
 .etiquetas-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.etiqueta-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--sand-200); background: var(--sand-50); border-radius: 999px; padding: 2px 4px 2px 12px; }
 .etiqueta-check {
-  display: flex; align-items: center; gap: 6px; border: 1px solid var(--sand-200); background: var(--sand-50);
-  padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; cursor: pointer;
+  display: flex; align-items: center; gap: 6px; font-size: 0.78rem; cursor: pointer;
 }
-.etiqueta-check:has(input:checked) { background: var(--ocean-900); color: var(--sand-50); border-color: var(--ocean-900); }
+.etiqueta-chip:has(input:checked) { background: var(--ocean-900); border-color: var(--ocean-900); color: var(--sand-50); }
+.etiqueta-renombrar, .etiqueta-borrar {
+  border: none; background: transparent; color: var(--ink-soft); font-size: 0.72rem; width: 20px; height: 20px;
+  border-radius: 50%; line-height: 1;
+}
+.etiqueta-chip:has(input:checked) .etiqueta-renombrar,
+.etiqueta-chip:has(input:checked) .etiqueta-borrar { color: rgba(251,247,238,0.8); }
+.etiqueta-borrar:hover { background: var(--danger); color: var(--white); }
+.etiqueta-renombrar:hover { background: var(--brass); color: var(--white); }
 
 .prod-list-panel__filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .prod-list-panel__filtros input[type="search"], .prod-list-panel__filtros select {
@@ -217,6 +226,7 @@ button { font-family: inherit; cursor: pointer; }
 .chip { border: 1px solid var(--sand-200); background: var(--sand-50); color: var(--ocean-900); padding: 8px 14px; border-radius: 999px; font-size: 0.8rem; }
 .chip.is-active { background: var(--ocean-900); color: var(--sand-50); border-color: var(--ocean-900); }
 .reportes-rango { font-size: 0.8rem; color: var(--brass); margin: 0; }
+.reportes-error { font-size: 0.82rem; color: var(--danger); background: #F7DCD6; padding: 8px 12px; border-radius: var(--radius); margin: 6px 0 0; }
 
 /* ---------- Cuadre de caja por departamento ---------- */
 .eyebrow-dash { font-size: 0.8rem; color: var(--brass); margin: 6px 0 12px; letter-spacing: 0.02em; }
