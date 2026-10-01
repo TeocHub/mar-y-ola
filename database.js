@@ -54,6 +54,7 @@ db.exec(`
     email         TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     rol           TEXT NOT NULL CHECK (rol IN ('admin','vendedor','cliente')),
+    activo        INTEGER NOT NULL DEFAULT 1,
     creado_en     TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
 
@@ -221,6 +222,7 @@ migrarColumna('venta_items', 'descuento_motivo', "TEXT DEFAULT ''");
 migrarColumna('clientes', 'fecha_nacimiento_dia', 'INTEGER');
 migrarColumna('clientes', 'fecha_nacimiento_mes', 'INTEGER');
 migrarColumna('ventas', 'estado_pago', "TEXT NOT NULL DEFAULT 'confirmado'");
+migrarColumna('usuarios', 'activo', 'INTEGER NOT NULL DEFAULT 1');
 
 // Los índices se crean recién aquí, DESPUÉS de las migraciones: si se
 // crearan junto con las tablas, en una base de datos ya existente (donde

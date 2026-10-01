@@ -18,6 +18,7 @@
     <a href="clientes.html">Clientes</a>
     <a href="descuentos.html">Descuentos</a>
     <a href="reportes.html">Reportes</a>
+      <a href="usuarios.html">Usuarios</a>
   </nav>
 </header>
 
@@ -85,8 +86,16 @@
       <div class="prod-form__row">
         <label>Categorías de la tienda (etiquetas) — puedes marcar varias</label>
         <div class="etiquetas-grid" id="etiquetasGrid"></div>
+        <p class="pos-extra-msg" style="margin-top:8px;">
+          <strong>Material</strong> = tipo de cera (Palma, Soya…), aparece en "Categorías de cera" de la tienda.
+          <strong>Categoría</strong> = colección temática (Deluxe, Pet Lover…), aparece en la grilla "Categorías".
+        </p>
         <div class="campo-con-boton" style="margin-top:8px;">
           <input type="text" id="nuevaEtiqueta" placeholder="Crear etiqueta nueva (ej: Regalos)">
+          <select id="nuevaEtiquetaTipo">
+            <option value="coleccion">Categoría</option>
+            <option value="material">Material (tipo de cera)</option>
+          </select>
           <button type="button" class="btn btn--ghost" id="btnCrearEtiqueta">Agregar</button>
         </div>
       </div>
@@ -112,6 +121,9 @@
           <option value="">Todos los departamentos</option>
           <option value="decoarte">Decoarte</option>
           <option value="candeleria">Candelería</option>
+        </select>
+        <select id="filtroEtiqueta">
+          <option value="">Todas las ceras/categorías</option>
         </select>
         <label class="filtro-check"><input type="checkbox" id="verInactivos"> Ver también inactivos</label>
       </div>

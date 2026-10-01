@@ -4,11 +4,14 @@ const grid = document.getElementById('productGrid');
 const sugerenciaBox = document.getElementById('sugerenciaBox');
 const todosPorId = new Map();
 
-async function cargarEtiquetasSelect() {
+async function cargarEtiquetasSelects() {
   const res = await fetch('/api/etiquetas');
   const etiquetas = await res.json();
-  const select = document.getElementById('fEtiqueta');
-  select.innerHTML = '<option value="">Todos</option>' + etiquetas.map((e) => `<option value="${e.nombre}">${e.nombre} ${e.tipo === 'material' ? '(material)' : ''}</option>`).join('');
+  const materiales = etiquetas.filter((e) => e.tipo === 'material');
+  const colecciones = etiquetas.filter((e) => e.tipo === 'coleccion');
+
+  document.getElementById('fMaterial').innerHTML = '<option value="">Todos</option>' + materiales.map((e) => `<option value="${e.nombre}">${e.nombre}</option>`).join('');
+  document.getElementById('fCategoria').innerHTML = '<option value="">Todas</option>' + colecciones.map((e) => `<option value="${e.nombre}">${e.nombre}</option>`).join('');
 }
 
 function tarjetaHTML(p) {
@@ -44,12 +47,13 @@ async function buscarConFiltros() {
   sugerenciaBox.hidden = true;
   const texto = document.getElementById('fTexto').value.trim();
   const departamento = document.getElementById('fDepartamento').value;
-  const etiqueta = document.getElementById('fEtiqueta').value;
+  const material = document.getElementById('fMaterial').value;
+  const categoria = document.getElementById('fCategoria').value;
   const aroma = document.getElementById('fAroma').value.trim();
   const precioMin = document.getElementById('fPrecioMin').value;
   const precioMax = document.getElementById('fPrecioMax').value;
 
-  const usaSoloTexto = texto && !departamento && !etiqueta && !aroma && !precioMin && !precioMax;
+  const usaSoloTexto = texto && !departamento && !material && !categoria && !aroma && !precioMin && !precioMax;
 
   if (usaSoloTexto) {
     // Búsqueda simple por texto: si no hay resultados, el backend sugiere el
@@ -67,10 +71,11 @@ async function buscarConFiltros() {
     return;
   }
 
+  const etiquetasElegidas = [material, categoria].filter(Boolean);
   const params = new URLSearchParams();
   if (texto) params.set('q', texto);
   if (departamento) params.set('departamento', departamento);
-  if (etiqueta) params.set('etiqueta', etiqueta);
+  if (etiquetasElegidas.length) params.set('etiquetas', etiquetasElegidas.join(','));
   if (aroma) params.set('aroma', aroma);
   if (precioMin) params.set('precio_min', precioMin);
   if (precioMax) params.set('precio_max', precioMax);
@@ -89,7 +94,8 @@ document.getElementById('fTexto').addEventListener('keydown', (e) => { if (e.key
 document.getElementById('limpiarBtn').addEventListener('click', () => {
   document.querySelectorAll('.filtros-panel input').forEach((i) => { i.value = ''; });
   document.getElementById('fDepartamento').value = '';
-  document.getElementById('fEtiqueta').value = '';
+  document.getElementById('fMaterial').value = '';
+  document.getElementById('fCategoria').value = '';
   buscarConFiltros();
 });
 
@@ -97,14 +103,19 @@ document.getElementById('anioFooter').textContent = new Date().getFullYear();
 
 // ---------------------------------------------------------------------------
 // Prellenar filtros desde la URL (ej. desde un recuadro de categoría de la
-// página principal: buscar.html?etiqueta=Palma, o desde el buscador rápido
+// página principal: buscar.html?etiquetas=Palma, o desde el buscador rápido
 // del header: buscar.html?q=vainilla)
 // ---------------------------------------------------------------------------
 (async function inicializar() {
-  await cargarEtiquetasSelect();
+  await cargarEtiquetasSelects();
   const params = new URLSearchParams(location.search);
   if (params.get('q')) document.getElementById('fTexto').value = params.get('q');
-  if (params.get('etiqueta')) document.getElementById('fEtiqueta').value = params.get('etiqueta');
+  const etiquetaUrl = params.get('etiquetas') || params.get('etiqueta'); // acepta enlaces viejos con el nombre en singular
+  if (etiquetaUrl) {
+    const enMaterial = [...document.getElementById('fMaterial').options].some((o) => o.value === etiquetaUrl);
+    if (enMaterial) document.getElementById('fMaterial').value = etiquetaUrl;
+    else document.getElementById('fCategoria').value = etiquetaUrl;
+  }
   buscarConFiltros();
 })();
 

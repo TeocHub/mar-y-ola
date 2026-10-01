@@ -14,7 +14,7 @@ module.exports = function authRoutes() {
   // ============================== ADMIN ====================================
   router.post('/admin/login', (req, res) => {
     const { email, password } = req.body;
-    const usuario = db.prepare('SELECT * FROM usuarios WHERE email = ? COLLATE NOCASE').get(email || '');
+    const usuario = db.prepare('SELECT * FROM usuarios WHERE email = ? COLLATE NOCASE AND activo = 1').get(email || '');
     if (!usuario || !verificarPassword(password || '', usuario.password_hash)) {
       return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
     }

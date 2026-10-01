@@ -41,6 +41,18 @@ async function cargarEtiquetas() {
   const res = await fetch('/api/admin/etiquetas');
   etiquetas = await res.json();
   renderEtiquetasGrid();
+  poblarFiltroEtiquetas();
+}
+
+function poblarFiltroEtiquetas() {
+  const sel = document.getElementById('filtroEtiqueta');
+  const actual = sel.value;
+  const materiales = etiquetas.filter((e) => e.tipo === 'material');
+  const colecciones = etiquetas.filter((e) => e.tipo === 'coleccion');
+  sel.innerHTML = '<option value="">Todas las ceras/categorías</option>'
+    + (materiales.length ? `<optgroup label="Tipo de cera">${materiales.map((e) => `<option value="${e.id}">${e.nombre}</option>`).join('')}</optgroup>` : '')
+    + (colecciones.length ? `<optgroup label="Categorías">${colecciones.map((e) => `<option value="${e.id}">${e.nombre}</option>`).join('')}</optgroup>` : '');
+  sel.value = actual;
 }
 
 function renderEtiquetasGrid(seleccionadas = []) {
@@ -48,8 +60,9 @@ function renderEtiquetasGrid(seleccionadas = []) {
     <span class="etiqueta-chip">
       <label class="etiqueta-check" title="Marcar/desmarcar para este producto">
         <input type="checkbox" value="${et.id}" ${seleccionadas.includes(et.id) ? 'checked' : ''}>
-        ${et.nombre}
+        ${et.nombre} <span class="etiqueta-tipo-label">${et.tipo === 'material' ? '· material' : '· categoría'}</span>
       </label>
+      <button type="button" class="etiqueta-renombrar" data-cambiar-tipo="${et.id}" title="Cambiar entre material/categoría">⇄</button>
       <button type="button" class="etiqueta-renombrar" data-renombrar="${et.id}" title="Renombrar">✎</button>
       <button type="button" class="etiqueta-borrar" data-borrar="${et.id}" title="Eliminar etiqueta por completo">✕</button>
     </span>`).join('') || '<span class="cart-empty">Todavía no hay etiquetas creadas.</span>';
@@ -60,6 +73,25 @@ function renderEtiquetasGrid(seleccionadas = []) {
   etiquetasGrid.querySelectorAll('[data-renombrar]').forEach((btn) => {
     btn.addEventListener('click', () => renombrarEtiqueta(Number(btn.dataset.renombrar)));
   });
+  etiquetasGrid.querySelectorAll('[data-cambiar-tipo]').forEach((btn) => {
+    btn.addEventListener('click', () => cambiarTipoEtiqueta(Number(btn.dataset.cambiarTipo)));
+  });
+}
+
+async function cambiarTipoEtiqueta(id) {
+  const et = etiquetas.find((e) => e.id === id);
+  if (!et) return;
+  const nuevoTipo = et.tipo === 'material' ? 'coleccion' : 'material';
+  const seleccionadasActuales = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value));
+  const res = await fetch(`/api/admin/etiquetas/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tipo: nuevoTipo }),
+  });
+  const data = await res.json();
+  if (!data.ok) { alert(data.error || 'No se pudo cambiar el tipo.'); return; }
+  await cargarEtiquetas();
+  renderEtiquetasGrid(seleccionadasActuales);
 }
 
 async function borrarEtiqueta(id) {
@@ -91,13 +123,14 @@ async function renombrarEtiqueta(id) {
 
 document.getElementById('btnCrearEtiqueta').addEventListener('click', async () => {
   const input = document.getElementById('nuevaEtiqueta');
+  const tipo = document.getElementById('nuevaEtiquetaTipo').value;
   const nombre = input.value.trim();
   if (!nombre) return;
   const seleccionadasActuales = [...etiquetasGrid.querySelectorAll('input:checked')].map((i) => Number(i.value));
   const res = await fetch('/api/admin/etiquetas', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nombre, tipo: 'coleccion' }),
+    body: JSON.stringify({ nombre, tipo }),
   });
   const data = await res.json();
   if (data.ok) {
@@ -117,17 +150,20 @@ function actualizarDatalistCategorias() {
 // ---------------------------------------------------------------------------
 const buscador = document.getElementById('buscador');
 const filtroDepto = document.getElementById('filtroDepto');
+const filtroEtiqueta = document.getElementById('filtroEtiqueta');
 const verInactivos = document.getElementById('verInactivos');
-[buscador, filtroDepto, verInactivos].forEach((el) => el.addEventListener('input', renderTabla));
+[buscador, filtroDepto, filtroEtiqueta, verInactivos].forEach((el) => el.addEventListener('input', renderTabla));
 
 function renderTabla() {
   const texto = buscador.value.trim().toLowerCase();
   const depto = filtroDepto.value;
+  const etiquetaId = filtroEtiqueta.value;
   const incluirInactivos = verInactivos.checked;
 
   const filtrados = productos.filter((p) => {
     if (!incluirInactivos && !p.activo) return false;
     if (depto && p.departamento !== depto) return false;
+    if (etiquetaId && !(p.etiqueta_ids || '').split(',').includes(etiquetaId)) return false;
     if (texto && !`${p.nombre} ${p.aroma}`.toLowerCase().includes(texto)) return false;
     return true;
   });
@@ -141,13 +177,38 @@ function renderTabla() {
   body.querySelectorAll('[data-stock]').forEach((inp) => {
     inp.addEventListener('change', () => guardarStockRapido(Number(inp.dataset.stock), inp));
   });
+  body.querySelectorAll('[data-depto]').forEach((sel) => {
+    sel.addEventListener('change', () => cambiarDepartamento(Number(sel.dataset.depto), sel.value));
+  });
+}
+
+async function cambiarDepartamento(id, departamento) {
+  const res = await fetch(`/api/admin/productos/${id}/departamento`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ departamento }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    const p = productos.find((prod) => prod.id === id);
+    if (p) p.departamento = departamento;
+    renderTabla();
+  } else {
+    alert(data.error || 'No se pudo cambiar el departamento.');
+    await cargarProductos();
+  }
 }
 
 function filaHTML(p) {
   return `
     <tr class="${p.activo ? '' : 'row--inactivo'}">
       <td>${p.nombre}</td>
-      <td>${p.departamento === 'decoarte' ? 'Decoarte' : 'Candelería'}</td>
+      <td>
+        <select class="depto-rapido" data-depto="${p.id}" ${p.activo ? '' : 'disabled'}>
+          <option value="decoarte" ${p.departamento === 'decoarte' ? 'selected' : ''}>Decoarte</option>
+          <option value="candeleria" ${p.departamento === 'candeleria' ? 'selected' : ''}>Candelería</option>
+        </select>
+      </td>
       <td>${p.categoria}</td>
       <td>${p.aroma || '—'}</td>
       <td>$${p.precio.toLocaleString('es-CL')}</td>

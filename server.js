@@ -76,7 +76,7 @@ function esRutaAdminPublica(rutaOriginal, rutaFallback) {
 
 // Páginas que sólo el rol 'admin' (no 'vendedor') puede abrir — el POS y la
 // gestión de productos quedan disponibles para ambos roles.
-const PAGINAS_SOLO_ADMIN = ['/dashboard.html', '/clientes.html', '/descuentos.html', '/reportes.html'];
+const PAGINAS_SOLO_ADMIN = ['/dashboard.html', '/clientes.html', '/descuentos.html', '/reportes.html', '/usuarios.html'];
 function esPaginaSoloAdmin(rutaOriginal, rutaFallback) {
   const p = rutaFallback ? (rutaOriginal.replace(/^\/admin/, '') || '/') : rutaOriginal;
   return PAGINAS_SOLO_ADMIN.includes(p);
@@ -103,7 +103,16 @@ app.use((req, res, next) => {
 // de ruta usado en desarrollo local (localhost:3000/store/).
 // ---------------------------------------------------------------------------
 function estaticoPorEntorno(nombreEntorno, carpeta) {
-  const servir = express.static(carpeta, { extensions: ['html'] });
+  const servir = express.static(carpeta, {
+    extensions: ['html'],
+    // Sin esto, el navegador (sobre todo Chrome/Android) puede seguir
+    // sirviendo una versión vieja en caché de un .js/.css/.html después de
+    // un deploy nuevo, haciendo parecer que un arreglo "no sirvió" cuando en
+    // realidad nunca llegó a cargarse. Con 'no-cache', el navegador siempre
+    // vuelve a preguntarle al servidor si cambió (barato, no es "no cachear
+    // nada" — sigue siendo rápido vía 304 Not Modified cuando no cambió).
+    setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+  });
   return (req, res, next) => {
     if (req.entorno !== nombreEntorno) return next();
     if (req.rutaFallback) {

@@ -6,7 +6,7 @@
 // server.js), esto es sólo una comprobación extra + la UI de logout.
 // -----------------------------------------------------------------------------
 (function () {
-  const PAGINAS_SOLO_ADMIN = ['dashboard.html', 'clientes.html', 'descuentos.html', 'reportes.html'];
+  const PAGINAS_SOLO_ADMIN = ['dashboard.html', 'clientes.html', 'descuentos.html', 'reportes.html', 'usuarios.html'];
 
   async function verificarSesion() {
     try {

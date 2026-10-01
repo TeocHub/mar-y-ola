@@ -410,7 +410,58 @@ el mensaje.
 > 3. La dirección/horario de retiro en el paso 2 del mismo `checkout.html`
 >    (busca `direccion-tienda`).
 
-## 21. Lector de código de barras
+## 21. Correcciones de esta sesión (ronda 2)
+
+- **Destacados**: ahora rankean por ventas de **todo el periodo** (no sólo
+  30 días). Con pocas ventas, la ventana corta casi siempre caía al respaldo
+  de "más recientes" en vez de mostrar lo realmente más vendido.
+- **Búsqueda difusa ("¿quisiste decir...?")**: el bug real era que se
+  comparaba la frase completa escrita ("chonca chica") contra una sola
+  palabra del producto ("concha") — como difieren mucho en largo, nunca
+  calzaban. Ahora compara palabra por palabra (`lib/busqueda.js`).
+- **"Categorías de cera" vacía**: el creador rápido de etiquetas en
+  Productos siempre guardaba `tipo: 'coleccion'`, sin importar qué
+  estuvieras creando. Ahora hay un selector Material/Categoría al crear, y
+  un botón ⇄ en cada etiqueta existente para cambiarle el tipo si quedó mal.
+- **Búsqueda avanzada**: "Tipo de cera" (material) y "Categoría" (colección)
+  son ahora dos filtros independientes que se combinan con Y lógico
+  (`GET /api/productos/filtrar?etiquetas=Palma,Deluxe`).
+- **Listado completo al final de la tienda**: eliminado — la portada sólo
+  navega por las cajas de categoría/material y el carrusel de destacados;
+  "Búsqueda avanzada" en el header sigue siendo la forma de ver/filtrar todo.
+- **POS mostrando el departamento equivocado**: el departamento activo vivía
+  sólo en `localStorage`, compartido entre pestañas — si cambiabas de
+  departamento en otra pestaña (o entrabas directo sin pasar por la
+  pantalla de selección), podía quedar pegado al valor anterior. Ahora se
+  pasa explícito por la URL (`pos.html?departamento=candeleria&vendedor_id=2`)
+  al abrir el POS desde `index.html`.
+- **"Productos relacionados"**: nueva sección al final de la ficha de
+  producto — prioriza productos de la misma categoría interna, y completa
+  con productos que compartan al menos una etiqueta.
+- **Productos**: la lista ahora tiene filtro por cera/categoría, y el
+  departamento de cada fila es un selector editable en línea (cambia solo,
+  sin abrir el formulario completo).
+- **Usuarios del equipo** (`usuarios.html`, sólo rol `admin`): crear
+  cuentas, cambiar nombre/correo de acceso/rol, resetear contraseña,
+  activar/desactivar — con protección para no poder desactivar ni degradar
+  al último admin activo (para no quedar bloqueados del panel).
+- **Caché del navegador**: `server.js` ahora envía `Cache-Control: no-cache`
+  en todos los archivos estáticos del admin — si alguna vez un arreglo
+  "no parece aplicarse", ya no debería ser por una copia vieja en caché del
+  navegador (sobre todo en Chrome/Android). El navegador siempre revalida
+  con el servidor antes de usar su copia local.
+- **Reportes por período**: revisé la lógica de fechas por cuarta vez (con
+  pruebas directas en Node, con la zona horaria de Chile) y sigue sin
+  aparecer ningún error en el cálculo — matemáticamente "Mes" siempre
+  debería incluir todo lo de "Semana". Agregué un indicador de "Cargando…"
+  inmediato al hacer clic en cualquier período: si después de este cambio
+  **la tabla ni siquiera dice "Cargando…" al hacer clic**, es un problema de
+  JavaScript que no se está ejecutando (y con el arreglo de caché de arriba,
+  debería quedar resuelto solo). Si **sí** dice "Cargando…" pero después no
+  cambia o aparece un cuadro rojo de error, cuéntame exactamente qué dice
+  ese cuadro — ahí sabremos si es el servidor.
+
+## 22. Lector de código de barras
 
 `public/admin/js/scanner.js` deja listo un input oculto que detecta ráfagas
 de tecleo típicas de un lector de mano (que actúa como teclado). Al escanear
@@ -419,7 +470,7 @@ producto vía `GET /api/productos/codigo/:codigo` y lo agrega al carrito (si
 pertenece al departamento activo del POS). Si en el futuro usas una
 cámara/app de escaneo, sólo necesitas llamar a esa misma función.
 
-## 22. Pendientes conocidos (a definir contigo)
+## 23. Pendientes conocidos (a definir contigo)
 
 - **Datos bancarios, WhatsApp y horarios/dirección de retiro**: ver los tres
   placeholders listados en la sección 20 — son datos reales del negocio que

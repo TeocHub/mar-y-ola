@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Usuarios del equipo · Mar y Ola</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="dashboard">
+
+<header class="pos-header">
+  <a href="index.html" class="brand__mark brand__mark--small">Mar<span class="brand__wave">~</span>Ola</a>
+  <span class="pos-header__vendedor">Usuarios del equipo</span>
+  <nav class="pos-header__nav">
+    <a href="pos.html">POS</a>
+    <a href="dashboard.html">Panel del dueño</a>
+    <a href="productos.html">Productos</a>
+    <a href="clientes.html">Clientes</a>
+    <a href="descuentos.html">Descuentos</a>
+    <a href="reportes.html">Reportes</a>
+  </nav>
+</header>
+
+<main class="dash-main">
+
+  <section class="prod-form-panel">
+    <div class="prod-form-panel__header">
+      <h2 id="formTitulo">Crear cuenta nueva</h2>
+      <button class="btn btn--ghost" id="btnCancelarEdicion" hidden>Cancelar edición</button>
+    </div>
+    <form id="usuarioForm" class="prod-form">
+      <input type="hidden" id="usuarioId">
+      <div class="prod-form__grid">
+        <div class="prod-form__row">
+          <label for="uNombre">Nombre</label>
+          <input type="text" id="uNombre" required placeholder="Nombre completo">
+        </div>
+        <div class="prod-form__row">
+          <label for="uEmail">Correo de acceso</label>
+          <input type="email" id="uEmail" required placeholder="correo@maryola.cl">
+        </div>
+        <div class="prod-form__row">
+          <label for="uRol">Rol</label>
+          <select id="uRol">
+            <option value="vendedor">Vendedor (POS + Productos)</option>
+            <option value="admin">Admin (acceso completo)</option>
+          </select>
+        </div>
+      </div>
+      <div class="prod-form__row" style="max-width:300px;">
+        <label for="uPassword" id="uPasswordLabel">Contraseña (mínimo 6 caracteres)</label>
+        <input type="password" id="uPassword" minlength="6" placeholder="••••••••">
+      </div>
+      <div class="prod-form__actions">
+        <button type="submit" class="btn btn--primary" id="btnGuardarUsuario">Crear cuenta</button>
+        <span class="prod-form__msg" id="usuarioMsg"></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="prod-list-panel">
+    <div class="prod-list-panel__header"><h2>Cuentas del equipo</h2></div>
+    <table class="dash-table" id="tablaUsuarios">
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="usuariosBody"><tr><td colspan="5">Cargando…</td></tr></tbody>
+    </table>
+  </section>
+
+</main>
+
+<script src="js/session.js"></script>
+<script src="js/usuarios.js"></script>
+</body>
+</html>

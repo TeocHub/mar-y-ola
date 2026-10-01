@@ -47,6 +47,11 @@ function render() {
         <p class="pos-extra-msg ok" id="agregarMsg"></p>
       </div>
     </div>
+
+    <section class="relacionados" id="relacionadosSection" hidden>
+      <h2>Te podría interesar</h2>
+      <div class="product-grid" id="relacionadosGrid"></div>
+    </section>
   `;
 
   document.getElementById('agregarBtn')?.addEventListener('click', () => {
@@ -55,6 +60,30 @@ function render() {
     mostrarAvisoCarrito(`"${p.nombre}" agregado al carrito.`);
     document.getElementById('agregarMsg').textContent = 'Agregado — puedes seguir viendo la tienda o ir a pagar.';
   });
+
+  cargarRelacionados(p.id);
+}
+
+async function cargarRelacionados(productoId) {
+  const res = await fetch(`/api/productos/${productoId}/relacionados`);
+  const lista = await res.json();
+  const section = document.getElementById('relacionadosSection');
+  if (!lista.length) { section.hidden = true; return; }
+  section.hidden = false;
+
+  document.getElementById('relacionadosGrid').innerHTML = lista.map((rp) => {
+    const agotado = rp.stock <= 0;
+    return `
+      <a href="producto.html?id=${rp.id}" class="product-card">
+        <div class="product-card__img">${rp.imagen_url ? `<img src="${rp.imagen_url}" alt="${rp.nombre}">` : 'Foto próximamente'}</div>
+        <div class="product-card__body">
+          <span class="product-card__cat">${rp.categoria}</span>
+          <h3 class="product-card__name">${rp.nombre}</h3>
+          <span class="product-card__price">$${rp.precio.toLocaleString('es-CL')}</span>
+          ${agotado ? '<span class="product-card__stock">Agotado</span>' : ''}
+        </div>
+      </a>`;
+  }).join('');
 }
 
 socket.on('productos:actualizados', (cambios) => {

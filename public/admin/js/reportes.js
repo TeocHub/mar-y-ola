@@ -111,6 +111,10 @@ async function cargarReportes() {
 
   document.getElementById('rankingTitulo').textContent = agrupar_por === 'aroma' ? 'Ranking de aromas' : 'Ranking de productos';
   mostrarErrorReportes('');
+  // Feedback inmediato: así se nota al toque si el clic se registró, aunque
+  // la respuesta del servidor tarde o falle.
+  document.getElementById('rankingBody').innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
+  document.getElementById('tendenciaBody').innerHTML = '<tr><td colspan="3">Cargando…</td></tr>';
 
   try {
     const [resRanking, resTendencia] = await Promise.all([

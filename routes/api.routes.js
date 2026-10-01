@@ -11,7 +11,7 @@ const { resumenCajaAbierta, cerrarCaja } = require('../lib/caja');
 const { rankingVentas, tendencia } = require('../lib/reportes');
 const { validarYCalcularDescuento, CodigoInvalidoError } = require('../lib/descuentos');
 const { sugerirProducto } = require('../lib/busqueda');
-const { requireAdminSession, requireAdminRol } = require('../lib/auth');
+const { requireAdminSession, requireAdminRol, hashPassword } = require('../lib/auth');
 
 module.exports = function apiRoutes(io) {
   const router = express.Router();
@@ -46,25 +46,24 @@ module.exports = function apiRoutes(io) {
     res.json(agrupados);
   });
 
-  // GET /api/productos/destacados — los más vendidos en los últimos 30 días.
-  // Si la tienda es nueva y todavía no hay ventas, cae de respaldo a los
-  // productos más recientes para que el carrusel nunca aparezca vacío.
+  // GET /api/productos/destacados — ranking por unidades vendidas de SIEMPRE
+  // (no sólo los últimos 30 días: con pocas ventas, una ventana corta hacía
+  // que casi siempre cayera al respaldo de "más recientes" en vez de mostrar
+  // realmente lo más vendido). Con cero ventas, ordena por más nuevo primero
+  // — así el carrusel nunca aparece vacío, y en cuanto hay ventas reales,
+  // el más vendido sube solo, sin ramas de respaldo separadas.
   router.get('/productos/destacados', (req, res) => {
-    const masVendidos = db.prepare(`
-      SELECT p.*, SUM(vi.cantidad) AS unidades_vendidas
-      FROM venta_items vi
-      JOIN ventas v ON v.id = vi.venta_id AND v.estado = 'pagada'
-      JOIN productos p ON p.id = vi.producto_id AND p.activo = 1
-      WHERE date(v.fecha) >= date('now', '-30 days', 'localtime')
+    const destacados = db.prepare(`
+      SELECT p.*, COALESCE(SUM(CASE WHEN v.estado = 'pagada' THEN vi.cantidad END), 0) AS unidades_vendidas
+      FROM productos p
+      LEFT JOIN venta_items vi ON vi.producto_id = p.id
+      LEFT JOIN ventas v ON v.id = vi.venta_id
+      WHERE p.activo = 1
       GROUP BY p.id
-      ORDER BY unidades_vendidas DESC
+      ORDER BY unidades_vendidas DESC, p.creado_en DESC
       LIMIT 10
     `).all();
-
-    if (masVendidos.length > 0) return res.json(masVendidos);
-
-    const recientes = db.prepare('SELECT * FROM productos WHERE activo = 1 ORDER BY creado_en DESC LIMIT 10').all();
-    res.json(recientes);
+    res.json(destacados);
   });
 
   // GET /api/productos/buscar?q=  — para el buscador de la tienda. Si no hay
@@ -86,25 +85,30 @@ module.exports = function apiRoutes(io) {
   });
 
   // GET /api/productos/filtrar — buscador avanzado: rango de precio, tipo de
-  // cera/material (etiqueta), aroma y/o texto libre, combinables entre sí.
+  // cera/material Y/O categoría (etiquetas — se pueden combinar varias a la
+  // vez, separadas por coma), aroma y/o texto libre.
   router.get('/productos/filtrar', (req, res) => {
-    const { precio_min, precio_max, departamento, etiqueta, aroma, q } = req.query;
+    const { precio_min, precio_max, departamento, etiquetas, aroma, q } = req.query;
+    const listaEtiquetas = etiquetas ? etiquetas.split(',').map((s) => s.trim()).filter(Boolean) : [];
+
     const condiciones = ['p.activo = 1'];
-    const params = [];
+    const paramsCondiciones = [];
 
-    if (precio_min) { condiciones.push('p.precio >= ?'); params.push(Number(precio_min)); }
-    if (precio_max) { condiciones.push('p.precio <= ?'); params.push(Number(precio_max)); }
-    if (departamento) { condiciones.push('p.departamento = ?'); params.push(departamento); }
-    if (aroma) { condiciones.push('p.aroma LIKE ?'); params.push(`%${aroma}%`); }
-    if (q) { condiciones.push('(p.nombre LIKE ? OR p.categoria LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
+    if (precio_min) { condiciones.push('p.precio >= ?'); paramsCondiciones.push(Number(precio_min)); }
+    if (precio_max) { condiciones.push('p.precio <= ?'); paramsCondiciones.push(Number(precio_max)); }
+    if (departamento) { condiciones.push('p.departamento = ?'); paramsCondiciones.push(departamento); }
+    if (aroma) { condiciones.push('p.aroma LIKE ?'); paramsCondiciones.push(`%${aroma}%`); }
+    if (q) { condiciones.push('(p.nombre LIKE ? OR p.categoria LIKE ?)'); paramsCondiciones.push(`%${q}%`, `%${q}%`); }
 
-    let sql = `SELECT DISTINCT p.* FROM productos p`;
-    if (etiqueta) sql += ` JOIN producto_etiquetas pe ON pe.producto_id = p.id JOIN etiquetas e ON e.id = pe.etiqueta_id AND e.nombre = ? COLLATE NOCASE`;
-    if (etiqueta) params.unshift(etiqueta); // el JOIN va antes del WHERE en el orden de bind
-
+    let sql = 'SELECT DISTINCT p.* FROM productos p';
+    const paramsJoins = [];
+    listaEtiquetas.forEach((nombreEtiqueta, i) => {
+      sql += ` JOIN producto_etiquetas pe${i} ON pe${i}.producto_id = p.id JOIN etiquetas e${i} ON e${i}.id = pe${i}.etiqueta_id AND e${i}.nombre = ? COLLATE NOCASE`;
+      paramsJoins.push(nombreEtiqueta);
+    });
     sql += ` WHERE ${condiciones.join(' AND ')} ORDER BY p.nombre`;
 
-    res.json(db.prepare(sql).all(...params));
+    res.json(db.prepare(sql).all(...paramsJoins, ...paramsCondiciones));
   });
 
   // GET /api/productos/lote?ids=1,2,3 — trae varios productos de una vez (lo
@@ -169,9 +173,34 @@ module.exports = function apiRoutes(io) {
     res.json({ ...producto, etiquetas });
   });
 
-  // ---------------------------------------------------------------------
-  // VENTA ONLINE — store.maryola.cl
-  // Simula la pasarela de pago (Mercado Pago / Webpay) con una resolución
+  // GET /api/productos/:id/relacionados — "Productos relacionados" en la
+  // ficha de producto: prioriza productos con la misma categoría interna,
+  // y completa con productos que compartan al menos una etiqueta.
+  router.get('/productos/:id/relacionados', (req, res) => {
+    const producto = db.prepare('SELECT * FROM productos WHERE id = ?').get(req.params.id);
+    if (!producto) return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
+
+    const porCategoria = db.prepare(`
+      SELECT * FROM productos WHERE activo = 1 AND id != ? AND categoria = ? ORDER BY nombre LIMIT 6
+    `).all(req.params.id, producto.categoria);
+
+    const relacionados = [...porCategoria];
+    if (relacionados.length < 6) {
+      const idsExcluidos = [Number(req.params.id), ...relacionados.map((p) => p.id)];
+      const marcadores = idsExcluidos.map(() => '?').join(',');
+      const porEtiqueta = db.prepare(`
+        SELECT DISTINCT p.* FROM productos p
+        JOIN producto_etiquetas pe ON pe.producto_id = p.id
+        WHERE p.activo = 1 AND p.id NOT IN (${marcadores})
+          AND pe.etiqueta_id IN (SELECT etiqueta_id FROM producto_etiquetas WHERE producto_id = ?)
+        ORDER BY p.nombre LIMIT ?
+      `).all(...idsExcluidos, req.params.id, 6 - relacionados.length);
+      relacionados.push(...porEtiqueta);
+    }
+
+    res.json(relacionados);
+  });
+
   // aprobada tras un breve delay, luego descuenta stock real.
   // ---------------------------------------------------------------------
   router.post('/store/checkout', (req, res) => {
@@ -275,7 +304,12 @@ module.exports = function apiRoutes(io) {
 
   // Listado completo, incluidos inactivos (para administrarlos)
   router.get('/admin/productos', (req, res) => {
-    const productos = db.prepare('SELECT * FROM productos ORDER BY departamento, categoria, nombre').all();
+    const productos = db.prepare(`
+      SELECT p.*,
+        (SELECT group_concat(etiqueta_id) FROM producto_etiquetas WHERE producto_id = p.id) AS etiqueta_ids
+      FROM productos p
+      ORDER BY p.departamento, p.categoria, p.nombre
+    `).all();
     res.json(productos);
   });
 
@@ -324,6 +358,20 @@ module.exports = function apiRoutes(io) {
 
   // Ajuste rápido de stock — pensado para cargar el inventario inicial real o
   // hacer un recuento físico y corregir el número exacto.
+  // Cambio rápido de departamento desde la lista de productos (sin abrir el
+  // formulario completo de edición).
+  router.patch('/admin/productos/:id/departamento', (req, res) => {
+    const { departamento } = req.body;
+    if (!['decoarte', 'candeleria'].includes(departamento)) {
+      return res.status(400).json({ ok: false, error: 'Departamento inválido.' });
+    }
+    const existente = db.prepare('SELECT * FROM productos WHERE id = ?').get(req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
+    db.prepare('UPDATE productos SET departamento = ? WHERE id = ?').run(departamento, req.params.id);
+    io.emit('catalogo:actualizado');
+    res.json({ ok: true });
+  });
+
   router.patch('/admin/productos/:id/stock', (req, res) => {
     const { stock } = req.body;
     if (!Number.isInteger(stock) || stock < 0) {
@@ -634,6 +682,70 @@ module.exports = function apiRoutes(io) {
     tx();
     io.emit('catalogo:actualizado');
     res.json({ ok: true });
+  });
+
+  // ===========================================================================
+  // USUARIOS DEL EQUIPO — crear cuentas de trabajador, cambiar nombre/correo
+  // de acceso, resetear contraseña y activar/desactivar. Sólo rol 'admin'.
+  // ===========================================================================
+  router.get('/admin/usuarios', requireAdminRol('admin'), (req, res) => {
+    const usuarios = db.prepare('SELECT id, nombre, email, rol, activo, creado_en FROM usuarios ORDER BY activo DESC, nombre').all();
+    res.json(usuarios);
+  });
+
+  router.post('/admin/usuarios', requireAdminRol('admin'), (req, res) => {
+    try {
+      const { nombre, email, password, rol } = req.body;
+      if (!nombre || !String(nombre).trim()) throw new Error('El nombre es obligatorio.');
+      if (!email || !String(email).trim()) throw new Error('El correo es obligatorio.');
+      if (!password || String(password).length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+      if (!['admin', 'vendedor'].includes(rol)) throw new Error('Rol inválido.');
+
+      const info = db.prepare(`
+        INSERT INTO usuarios (nombre, email, password_hash, rol) VALUES (?, ?, ?, ?)
+      `).run(String(nombre).trim(), String(email).trim().toLowerCase(), hashPassword(password), rol);
+
+      const usuario = db.prepare('SELECT id, nombre, email, rol, activo FROM usuarios WHERE id = ?').get(info.lastInsertRowid);
+      res.status(201).json({ ok: true, usuario });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed: usuarios.email/.test(err.message) ? 'Ya existe una cuenta con ese correo.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  router.put('/admin/usuarios/:id', requireAdminRol('admin'), (req, res) => {
+    const existente = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Usuario no encontrado.' });
+
+    try {
+      const nombre = req.body.nombre !== undefined ? String(req.body.nombre).trim() : existente.nombre;
+      const email = req.body.email !== undefined ? String(req.body.email).trim().toLowerCase() : existente.email;
+      const rol = req.body.rol !== undefined ? req.body.rol : existente.rol;
+      const activo = req.body.activo === undefined ? existente.activo : (req.body.activo ? 1 : 0);
+      if (!['admin', 'vendedor'].includes(rol)) throw new Error('Rol inválido.');
+      if (!nombre) throw new Error('El nombre no puede quedar vacío.');
+
+      // Evita que se desactive o degrade al último admin activo (para no
+      // quedar sin nadie que pueda volver a entrar al panel).
+      if ((activo === 0 || rol !== 'admin') && existente.rol === 'admin' && existente.activo === 1) {
+        const otrosAdmins = db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'admin' AND activo = 1 AND id != ?").get(req.params.id).n;
+        if (otrosAdmins === 0) throw new Error('No puedes desactivar o quitarle el rol admin al único administrador activo.');
+      }
+
+      db.prepare('UPDATE usuarios SET nombre = ?, email = ?, rol = ?, activo = ? WHERE id = ?')
+        .run(nombre, email, rol, activo, req.params.id);
+
+      if (req.body.password) {
+        if (String(req.body.password).length < 6) throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+        db.prepare('UPDATE usuarios SET password_hash = ? WHERE id = ?').run(hashPassword(req.body.password), req.params.id);
+      }
+
+      const usuario = db.prepare('SELECT id, nombre, email, rol, activo FROM usuarios WHERE id = ?').get(req.params.id);
+      res.json({ ok: true, usuario });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed: usuarios.email/.test(err.message) ? 'Ya existe otra cuenta con ese correo.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
   });
 
   // ===========================================================================

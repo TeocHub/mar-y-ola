@@ -9,8 +9,14 @@
 // -----------------------------------------------------------------------------
 
 const socket = io();
-const vendedorId = localStorage.getItem('mo_vendedor_id') || null;
-const departamento = localStorage.getItem('mo_departamento') || 'decoarte';
+const urlParams = new URLSearchParams(location.search);
+const vendedorId = urlParams.get('vendedor_id') || localStorage.getItem('mo_vendedor_id') || null;
+const departamento = urlParams.get('departamento') || localStorage.getItem('mo_departamento') || 'decoarte';
+// Guarda lo que vino por URL como "última selección" — así si alguien entra
+// directo a pos.html sin pasar por la pantalla de selección, al menos usa lo
+// último que se eligió EN ESTE dispositivo, no un valor de otra pestaña.
+if (urlParams.get('departamento')) localStorage.setItem('mo_departamento', departamento);
+if (urlParams.get('vendedor_id')) localStorage.setItem('mo_vendedor_id', vendedorId);
 const NOMBRE_DEPTO = { decoarte: 'Decoarte — Tienda (La Bota)', candeleria: 'Candelería — Atelier' };
 
 document.getElementById('vendedorLabel').textContent = vendedorId
