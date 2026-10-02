@@ -22,12 +22,41 @@ module.exports = function apiRoutes(io) {
   router.use('/admin', requireAdminSession);
 
   // GET /api/productos?departamento=decoarte|candeleria
+  // Adjunta a cada producto sus variantes activas (aroma/gramaje/metraje...)
+  // y un "precio_desde" (el más barato entre sus variantes, o el precio
+  // normal si no tiene) — así el front no necesita pedir cada variante por
+  // separado para decidir si mostrar un precio único o un "Desde $X".
+  function conVariantes(productos) {
+    if (productos.length === 0) return productos;
+    const ids = productos.map((p) => p.id);
+    const marcadores = ids.map(() => '?').join(',');
+    const variantes = db.prepare(`
+      SELECT * FROM producto_variantes WHERE producto_id IN (${marcadores}) AND activo = 1 ORDER BY orden, precio
+    `).all(...ids);
+
+    const porProducto = new Map();
+    for (const v of variantes) {
+      if (!porProducto.has(v.producto_id)) porProducto.set(v.producto_id, []);
+      porProducto.get(v.producto_id).push(v);
+    }
+
+    return productos.map((p) => {
+      const vars = porProducto.get(p.id) || [];
+      return {
+        ...p,
+        variantes: vars,
+        tiene_variantes: vars.length > 0,
+        precio_desde: vars.length > 0 ? Math.min(...vars.map((v) => v.precio)) : p.precio,
+      };
+    });
+  }
+
   router.get('/productos', (req, res) => {
     const { departamento } = req.query;
     const productos = departamento
       ? db.prepare('SELECT * FROM productos WHERE activo = 1 AND departamento = ? ORDER BY categoria, nombre').all(departamento)
       : db.prepare('SELECT * FROM productos WHERE activo = 1 ORDER BY departamento, categoria, nombre').all();
-    res.json(productos);
+    res.json(conVariantes(productos));
   });
 
   // GET /api/productos/agrupados  -> { "Velas de Postre": [...], ... }
@@ -38,8 +67,9 @@ module.exports = function apiRoutes(io) {
       ? db.prepare('SELECT * FROM productos WHERE activo = 1 AND departamento = ? ORDER BY categoria, nombre').all(departamento)
       : db.prepare('SELECT * FROM productos WHERE activo = 1 ORDER BY categoria, nombre').all();
 
+    const conVar = conVariantes(productos);
     const agrupados = {};
-    for (const p of productos) {
+    for (const p of conVar) {
       if (!agrupados[p.categoria]) agrupados[p.categoria] = [];
       agrupados[p.categoria].push(p);
     }
@@ -63,7 +93,7 @@ module.exports = function apiRoutes(io) {
       ORDER BY unidades_vendidas DESC, p.creado_en DESC
       LIMIT 10
     `).all();
-    res.json(destacados);
+    res.json(conVariantes(destacados));
   });
 
   // GET /api/productos/buscar?q=  — para el buscador de la tienda. Si no hay
@@ -78,7 +108,7 @@ module.exports = function apiRoutes(io) {
       ORDER BY nombre LIMIT 40
     `).all(q, q, q);
 
-    if (productos.length > 0) return res.json({ resultados: productos, sugerencia: null });
+    if (productos.length > 0) return res.json({ resultados: conVariantes(productos), sugerencia: null });
 
     const sugerencia = termino.trim() ? sugerirProducto(db, termino) : null;
     res.json({ resultados: [], sugerencia });
@@ -108,7 +138,7 @@ module.exports = function apiRoutes(io) {
     });
     sql += ` WHERE ${condiciones.join(' AND ')} ORDER BY p.nombre`;
 
-    res.json(db.prepare(sql).all(...paramsJoins, ...paramsCondiciones));
+    res.json(conVariantes(db.prepare(sql).all(...paramsJoins, ...paramsCondiciones)));
   });
 
   // GET /api/productos/lote?ids=1,2,3 — trae varios productos de una vez (lo
@@ -118,14 +148,23 @@ module.exports = function apiRoutes(io) {
     const ids = String(req.query.ids || '').split(',').map((s) => Number(s.trim())).filter(Number.isInteger);
     if (ids.length === 0) return res.json([]);
     const marcadores = ids.map(() => '?').join(',');
-    res.json(db.prepare(`SELECT * FROM productos WHERE id IN (${marcadores})`).all(...ids));
+    res.json(conVariantes(db.prepare(`SELECT * FROM productos WHERE id IN (${marcadores})`).all(...ids)));
   });
 
 
   router.get('/productos/codigo/:codigo', (req, res) => {
     const producto = db.prepare('SELECT * FROM productos WHERE codigo_barras = ? AND activo = 1').get(req.params.codigo);
-    if (!producto) return res.status(404).json({ error: 'Producto no encontrado para ese código de barras.' });
-    res.json(producto);
+    if (producto) return res.json({ ...producto, variante: null });
+
+    // El código también puede pertenecer a una variante específica (ej. un
+    // gramaje de pabilo con su propia etiqueta de código de barras).
+    const variante = db.prepare('SELECT * FROM producto_variantes WHERE codigo_barras = ? AND activo = 1').get(req.params.codigo);
+    if (variante) {
+      const productoPadre = db.prepare('SELECT * FROM productos WHERE id = ? AND activo = 1').get(variante.producto_id);
+      if (productoPadre) return res.json({ ...productoPadre, variante });
+    }
+
+    res.status(404).json({ error: 'Producto no encontrado para ese código de barras.' });
   });
 
   // Etiquetas públicas (para pintar los recuadros de categoría de la tienda)
@@ -142,7 +181,7 @@ module.exports = function apiRoutes(io) {
       WHERE p.activo = 1 AND e.nombre = ? COLLATE NOCASE
       ORDER BY p.nombre
     `).all(req.params.etiqueta);
-    res.json(productos);
+    res.json(conVariantes(productos));
   });
 
   // Vista previa de un código de descuento antes de pagar (tienda y POS)
@@ -170,7 +209,10 @@ module.exports = function apiRoutes(io) {
       JOIN producto_etiquetas pe ON pe.etiqueta_id = e.id
       WHERE pe.producto_id = ?
     `).all(req.params.id).map((r) => r.nombre);
-    res.json({ ...producto, etiquetas });
+    const variantes = db.prepare(`
+      SELECT * FROM producto_variantes WHERE producto_id = ? AND activo = 1 ORDER BY orden, precio
+    `).all(req.params.id);
+    res.json({ ...producto, etiquetas, variantes });
   });
 
   // GET /api/productos/:id/relacionados — "Productos relacionados" en la
@@ -306,7 +348,8 @@ module.exports = function apiRoutes(io) {
   router.get('/admin/productos', (req, res) => {
     const productos = db.prepare(`
       SELECT p.*,
-        (SELECT group_concat(etiqueta_id) FROM producto_etiquetas WHERE producto_id = p.id) AS etiqueta_ids
+        (SELECT group_concat(etiqueta_id) FROM producto_etiquetas WHERE producto_id = p.id) AS etiqueta_ids,
+        (SELECT COUNT(*) FROM producto_variantes WHERE producto_id = p.id AND activo = 1) AS cantidad_variantes
       FROM productos p
       ORDER BY p.departamento, p.categoria, p.nombre
     `).all();
@@ -317,9 +360,9 @@ module.exports = function apiRoutes(io) {
     try {
       const p = validarProducto(req.body);
       const info = db.prepare(`
-        INSERT INTO productos (codigo_barras, nombre, descripcion, precio, stock, categoria, departamento, aroma, descuento_frasco, imagen_url)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(p.codigo_barras, p.nombre, p.descripcion, p.precio, p.stock, p.categoria, p.departamento, p.aroma, p.descuento_frasco, p.imagen_url);
+        INSERT INTO productos (codigo_barras, nombre, descripcion, precio, precio_mayorista, cantidad_mayorista, stock, categoria, departamento, aroma, descuento_frasco, imagen_url)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(p.codigo_barras, p.nombre, p.descripcion, p.precio, p.precio_mayorista, p.cantidad_mayorista, p.stock, p.categoria, p.departamento, p.aroma, p.descuento_frasco, p.imagen_url);
 
       const producto = db.prepare('SELECT * FROM productos WHERE id = ?').get(info.lastInsertRowid);
       io.emit('catalogo:actualizado'); // le avisa a store/POS que vuelvan a pedir el catálogo
@@ -337,12 +380,12 @@ module.exports = function apiRoutes(io) {
       const p = validarProducto({ ...existente, ...req.body });
       db.prepare(`
         UPDATE productos SET
-          codigo_barras = ?, nombre = ?, descripcion = ?, precio = ?, stock = ?,
+          codigo_barras = ?, nombre = ?, descripcion = ?, precio = ?, precio_mayorista = ?, cantidad_mayorista = ?, stock = ?,
           categoria = ?, departamento = ?, aroma = ?, descuento_frasco = ?, imagen_url = ?,
           activo = ?
         WHERE id = ?
       `).run(
-        p.codigo_barras, p.nombre, p.descripcion, p.precio, p.stock,
+        p.codigo_barras, p.nombre, p.descripcion, p.precio, p.precio_mayorista, p.cantidad_mayorista, p.stock,
         p.categoria, p.departamento, p.aroma, p.descuento_frasco, p.imagen_url,
         req.body.activo === undefined ? existente.activo : (req.body.activo ? 1 : 0),
         req.params.id
@@ -401,6 +444,10 @@ module.exports = function apiRoutes(io) {
     const precio = Number(body.precio);
     const stock = Number(body.stock);
     const descuento_frasco = Number(body.descuento_frasco || 0);
+    const precio_mayorista = body.precio_mayorista === '' || body.precio_mayorista === null || body.precio_mayorista === undefined
+      ? null : Number(body.precio_mayorista);
+    const cantidad_mayorista = body.cantidad_mayorista === '' || body.cantidad_mayorista === null || body.cantidad_mayorista === undefined
+      ? null : Number(body.cantidad_mayorista);
 
     if (!nombre) throw new Error('El nombre del producto es obligatorio.');
     if (!categoria) throw new Error('La categoría es obligatoria.');
@@ -409,12 +456,19 @@ module.exports = function apiRoutes(io) {
     if (!Number.isInteger(stock) || stock < 0) throw new Error('El stock debe ser un entero mayor o igual a 0.');
     if (!Number.isFinite(descuento_frasco) || descuento_frasco < 0) throw new Error('El descuento por frasco debe ser un número válido.');
     if (descuento_frasco > precio) throw new Error('El descuento por frasco no puede ser mayor que el precio.');
+    if (precio_mayorista !== null) {
+      if (!Number.isFinite(precio_mayorista) || precio_mayorista < 0) throw new Error('El precio al por mayor debe ser un número válido.');
+      if (precio_mayorista >= precio) throw new Error('El precio al por mayor debe ser menor que el precio normal.');
+      if (!Number.isInteger(cantidad_mayorista) || cantidad_mayorista < 2) throw new Error('Indica desde cuántas unidades aplica el precio al por mayor (mínimo 2).');
+    }
 
     return {
       codigo_barras: body.codigo_barras ? String(body.codigo_barras).trim() : null,
       nombre,
       descripcion: String(body.descripcion || ''),
       precio: Math.round(precio),
+      precio_mayorista: precio_mayorista !== null ? Math.round(precio_mayorista) : null,
+      cantidad_mayorista: precio_mayorista !== null ? Math.round(cantidad_mayorista) : null,
       stock: Math.round(stock),
       categoria,
       departamento,
@@ -680,6 +734,109 @@ module.exports = function apiRoutes(io) {
       for (const eid of etiqueta_ids) insertar.run(req.params.id, eid);
     });
     tx();
+    io.emit('catalogo:actualizado');
+    res.json({ ok: true });
+  });
+
+  // ===========================================================================
+  // VARIANTES DE PRODUCTO — mismo producto, distintas presentaciones (aroma,
+  // gramaje, metraje...), cada una con su propio precio/stock/mayorista.
+  // ===========================================================================
+  router.get('/admin/productos/:id/variantes', (req, res) => {
+    const variantes = db.prepare('SELECT * FROM producto_variantes WHERE producto_id = ? ORDER BY orden, id').all(req.params.id);
+    res.json(variantes);
+  });
+
+  function validarVariante(body) {
+    const nombre = String(body.nombre || '').trim();
+    const precio = Number(body.precio);
+    const stock = Number(body.stock);
+    const precio_mayorista = body.precio_mayorista === '' || body.precio_mayorista === null || body.precio_mayorista === undefined
+      ? null : Number(body.precio_mayorista);
+    const cantidad_mayorista = body.cantidad_mayorista === '' || body.cantidad_mayorista === null || body.cantidad_mayorista === undefined
+      ? null : Number(body.cantidad_mayorista);
+
+    if (!nombre) throw new Error('El nombre de la variante es obligatorio (ej: "100gr", "5 metros").');
+    if (!Number.isFinite(precio) || precio < 0) throw new Error('El precio de la variante debe ser un número válido.');
+    if (!Number.isInteger(stock) || stock < 0) throw new Error('El stock de la variante debe ser un entero mayor o igual a 0.');
+    if (precio_mayorista !== null) {
+      if (!Number.isFinite(precio_mayorista) || precio_mayorista < 0) throw new Error('El precio al por mayor debe ser un número válido.');
+      if (precio_mayorista >= precio) throw new Error('El precio al por mayor debe ser menor que el precio normal de la variante.');
+      if (!Number.isInteger(cantidad_mayorista) || cantidad_mayorista < 2) throw new Error('Indica desde cuántas unidades aplica el precio al por mayor (mínimo 2).');
+    }
+
+    return {
+      nombre,
+      precio: Math.round(precio),
+      precio_mayorista: precio_mayorista !== null ? Math.round(precio_mayorista) : null,
+      cantidad_mayorista: precio_mayorista !== null ? Math.round(cantidad_mayorista) : null,
+      stock: Math.round(stock),
+      codigo_barras: body.codigo_barras ? String(body.codigo_barras).trim() : null,
+      orden: Number.isInteger(Number(body.orden)) ? Number(body.orden) : 0,
+    };
+  }
+
+  router.post('/admin/productos/:id/variantes', (req, res) => {
+    const producto = db.prepare('SELECT * FROM productos WHERE id = ?').get(req.params.id);
+    if (!producto) return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
+    try {
+      const v = validarVariante(req.body);
+      const info = db.prepare(`
+        INSERT INTO producto_variantes (producto_id, nombre, precio, precio_mayorista, cantidad_mayorista, stock, codigo_barras, orden)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(req.params.id, v.nombre, v.precio, v.precio_mayorista, v.cantidad_mayorista, v.stock, v.codigo_barras, v.orden);
+
+      const variante = db.prepare('SELECT * FROM producto_variantes WHERE id = ?').get(info.lastInsertRowid);
+      io.emit('catalogo:actualizado');
+      res.status(201).json({ ok: true, variante });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ese código de barras ya está en uso por otra variante.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  router.put('/admin/productos/:id/variantes/:vid', (req, res) => {
+    const existente = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(req.params.vid, req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Variante no encontrada.' });
+    try {
+      const v = validarVariante({ ...existente, ...req.body });
+      db.prepare(`
+        UPDATE producto_variantes SET
+          nombre = ?, precio = ?, precio_mayorista = ?, cantidad_mayorista = ?, stock = ?, codigo_barras = ?, orden = ?, activo = ?
+        WHERE id = ?
+      `).run(
+        v.nombre, v.precio, v.precio_mayorista, v.cantidad_mayorista, v.stock, v.codigo_barras, v.orden,
+        req.body.activo === undefined ? existente.activo : (req.body.activo ? 1 : 0),
+        req.params.vid
+      );
+      const variante = db.prepare('SELECT * FROM producto_variantes WHERE id = ?').get(req.params.vid);
+      io.emit('catalogo:actualizado');
+      io.emit('variantes:actualizadas', [{ id: variante.id, stock: variante.stock }]);
+      res.json({ ok: true, variante });
+    } catch (err) {
+      const msg = /UNIQUE constraint failed/.test(err.message) ? 'Ese código de barras ya está en uso por otra variante.' : err.message;
+      res.status(400).json({ ok: false, error: msg });
+    }
+  });
+
+  // Ajuste rápido de stock de una variante (para recuento/carga inicial)
+  router.patch('/admin/productos/:id/variantes/:vid/stock', (req, res) => {
+    const { stock } = req.body;
+    if (!Number.isInteger(stock) || stock < 0) {
+      return res.status(400).json({ ok: false, error: 'El stock debe ser un número entero mayor o igual a 0.' });
+    }
+    const existente = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(req.params.vid, req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Variante no encontrada.' });
+    db.prepare('UPDATE producto_variantes SET stock = ? WHERE id = ?').run(stock, req.params.vid);
+    io.emit('variantes:actualizadas', [{ id: Number(req.params.vid), stock }]);
+    res.json({ ok: true });
+  });
+
+  // Baja lógica de una variante (igual que con productos: no se borra, por si hay boletas históricas)
+  router.delete('/admin/productos/:id/variantes/:vid', (req, res) => {
+    const existente = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(req.params.vid, req.params.id);
+    if (!existente) return res.status(404).json({ ok: false, error: 'Variante no encontrada.' });
+    db.prepare('UPDATE producto_variantes SET activo = 0 WHERE id = ?').run(req.params.vid);
     io.emit('catalogo:actualizado');
     res.json({ ok: true });
   });

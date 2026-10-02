@@ -157,12 +157,12 @@ img { max-width: 100%; display: block; }
 
 /* ---------- Carrusel de fotos (reutilizado) ---------- */
 .carrusel-seccion { max-width: var(--container); margin: 0 auto; padding: 20px 24px 70px; }
-.carrusel { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+.carrusel { display: flex; align-items: center; gap: 12px; margin-top: 24px; min-width: 0; }
 .carrusel__track {
   display: flex; gap: 18px; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory;
-  padding: 4px 2px;
+  padding: 4px 2px; min-width: 0; flex: 1;
 }
-.foto-placeholder--carrusel { min-width: 240px; max-width: 240px; aspect-ratio: 4/3; scroll-snap-align: start; }
+.foto-placeholder--carrusel { min-width: 240px; max-width: 240px; aspect-ratio: 4/3; scroll-snap-align: start; flex-shrink: 0; }
 .carousel-flecha {
   flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--sand-200);
   background: var(--white); font-size: 1.2rem; color: var(--ocean-900); cursor: pointer;

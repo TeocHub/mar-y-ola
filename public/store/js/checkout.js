@@ -12,6 +12,19 @@ let direccionesGuardadas = [];
 let codigoAplicado = null; // { codigo, monto }
 let entrega = { metodo_entrega: 'retiro', nombre_contacto: '', telefono_contacto: '', direccion_entrega: '', comuna_entrega: '' };
 
+// Misma regla que lib/precios.js: si la cantidad alcanza el mínimo
+// configurado (del producto o de la variante elegida), se cobra el precio
+// al por mayor. Se recalcula solo en el cliente para MOSTRAR el total antes
+// de pagar — el servidor vuelve a calcularlo igual al confirmar, así que no
+// hay forma de "engañar" el precio final.
+function precioUnitarioItem(it) {
+  const base = it.variante || it.producto;
+  if (base.precio_mayorista && base.cantidad_mayorista && it.cantidad >= base.cantidad_mayorista) {
+    return base.precio_mayorista;
+  }
+  return base.precio;
+}
+
 // ---------------------------------------------------------------------------
 // Navegación entre pasos
 // ---------------------------------------------------------------------------
@@ -32,32 +45,38 @@ async function cargarPaso1() {
 
 function renderPaso1() {
   const cont = document.getElementById('carritoItems');
-  cont.innerHTML = items.length ? items.map((it) => `
-    <div class="cart-item" data-item="${it.producto.id}">
-      <span class="cart-item__name">${it.producto.nombre}${it.producto.aroma ? ` · ${it.producto.aroma}` : ''}</span>
+  cont.innerHTML = items.length ? items.map((it) => {
+    const precioUnit = precioUnitarioItem(it);
+    const esMayorista = precioUnit !== (it.variante || it.producto).precio;
+    const nombreCompleto = it.variante ? `${it.producto.nombre} — ${it.variante.nombre}` : it.producto.nombre;
+    return `
+    <div class="cart-item" data-item="${it.clave}">
+      <span class="cart-item__name">${nombreCompleto}${esMayorista ? ' <span class="chip-material">precio mayorista</span>' : ''}</span>
       <div class="cart-item__qty">
-        <button data-dec="${it.producto.id}">−</button>
+        <button data-dec="${it.clave}">−</button>
         <span>${it.cantidad}</span>
-        <button data-inc="${it.producto.id}">+</button>
+        <button data-inc="${it.clave}">+</button>
       </div>
-      <span class="cart-item__price">${clp(it.producto.precio * it.cantidad)}</span>
-      <button class="quitar-item" data-quitar="${it.producto.id}" title="Quitar">✕</button>
-    </div>`).join('') : '<p class="cart-empty">Tu carrito está vacío. <a href="index.html">Ir a la tienda</a></p>';
+      <span class="cart-item__price">${clp(precioUnit * it.cantidad)}</span>
+      <button class="quitar-item" data-quitar="${it.clave}" title="Quitar">✕</button>
+    </div>`;
+  }).join('') : '<p class="cart-empty">Tu carrito está vacío. <a href="index.html">Ir a la tienda</a></p>';
 
-  const subtotal = items.reduce((acc, it) => acc + it.producto.precio * it.cantidad, 0);
+  const subtotal = items.reduce((acc, it) => acc + precioUnitarioItem(it) * it.cantidad, 0);
   document.getElementById('subtotalLabel').textContent = clp(subtotal);
   document.getElementById('paso1Siguiente').disabled = items.length === 0;
 
-  cont.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(Number(b.dataset.inc), 1)));
-  cont.querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(Number(b.dataset.dec), -1)));
-  cont.querySelectorAll('[data-quitar]').forEach((b) => b.addEventListener('click', () => { carritoQuitar(Number(b.dataset.quitar)); cargarPaso1(); }));
+  cont.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(b.dataset.inc, 1)));
+  cont.querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => cambiarCantidad(b.dataset.dec, -1)));
+  cont.querySelectorAll('[data-quitar]').forEach((b) => b.addEventListener('click', () => { carritoQuitar(b.dataset.quitar); cargarPaso1(); }));
 }
 
-function cambiarCantidad(id, delta) {
-  const it = items.find((x) => x.producto.id === id);
+function cambiarCantidad(clave, delta) {
+  const it = items.find((x) => x.clave === clave);
   if (!it) return;
+  const stockDisponible = it.variante ? it.variante.stock : it.producto.stock;
   const nueva = it.cantidad + delta;
-  carritoSetCantidad(id, Math.min(nueva, it.producto.stock));
+  carritoSetCantidad(clave, Math.min(nueva, stockDisponible));
   cargarPaso1();
 }
 
@@ -141,7 +160,7 @@ document.getElementById('paso2Siguiente').addEventListener('click', () => {
 // PASO 3 — Pago
 // ---------------------------------------------------------------------------
 function subtotalActual() {
-  return items.reduce((acc, it) => acc + it.producto.precio * it.cantidad, 0);
+  return items.reduce((acc, it) => acc + precioUnitarioItem(it) * it.cantidad, 0);
 }
 
 function prepararPaso3() {
@@ -202,7 +221,7 @@ document.getElementById('confirmarPedidoBtn').addEventListener('click', async ()
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: items.map((it) => ({ producto_id: it.producto.id, cantidad: it.cantidad })),
+        items: items.map((it) => ({ producto_id: it.producto.id, variante_id: it.variante ? it.variante.id : null, cantidad: it.cantidad })),
         metodo_pago,
         codigo_descuento: codigoAplicado ? codigoAplicado.codigo : null,
         ...entrega,

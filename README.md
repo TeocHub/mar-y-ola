@@ -461,7 +461,38 @@ el mensaje.
   cambia o aparece un cuadro rojo de error, cuéntame exactamente qué dice
   ese cuadro — ahí sabremos si es el servidor.
 
-## 22. Lector de código de barras
+## 22. Precio al por mayor y variantes de producto (ronda 3)
+
+- **Bug de Android en los carruseles** (destacados, fotos de la landing,
+  productos relacionados): la causa era que los contenedores flex/grid no
+  tenían `min-width: 0` — por defecto un hijo flex/grid nunca se achica más
+  allá del tamaño natural de su contenido, así que en vez de recortar el
+  carrusel y dejarlo scrollear, el navegador encogía **toda la página**.
+  Corregido en los tres.
+- **"Productos relacionados"**: ahora es un carrusel chico (tarjetas de
+  140px) en vez de una grilla que se envuelve.
+- **Precio al por mayor**: cada producto (o cada variante) puede tener un
+  `precio_mayorista` + `cantidad_mayorista` — si el carrito llega a esa
+  cantidad, se cobra automático el precio mayorista, tanto en el POS como en
+  la tienda. Se configura desde el formulario de **Productos**.
+- **Variantes** (`producto_variantes`): un mismo producto puede tener varias
+  presentaciones (ej. "Fragancia Vainilla" en 30gr/100gr/200gr/1kg, o un
+  pabilo por metraje), cada una con su propio nombre, precio, precio
+  mayorista, stock y código de barras — sin tener que crear un producto
+  repetido por cada una.
+  - **Productos** (admin): sección "Variantes" dentro de cada producto —
+    aparece recién al guardar el producto por primera vez (necesita su id).
+  - **Tienda**: el carrito distingue cada variante como una línea aparte
+    (misma lógica que antes, ahora con llave `productoId:varianteId` en
+    `localStorage`). La ficha de producto muestra un selector de variante
+    que actualiza precio/stock al vuelo. Las tarjetas de catálogo muestran
+    "Desde $X" + "Ver opciones" en vez de "Agregar al carrito" cuando el
+    producto tiene variantes (hay que elegir una primero).
+  - **POS**: cada variante aparece como su propio botón dentro de la
+    categoría, con su precio y stock propios. El lector de código de barras
+    también reconoce códigos asignados a una variante específica.
+
+## 23. Lector de código de barras
 
 `public/admin/js/scanner.js` deja listo un input oculto que detecta ráfagas
 de tecleo típicas de un lector de mano (que actúa como teclado). Al escanear
@@ -470,7 +501,7 @@ producto vía `GET /api/productos/codigo/:codigo` y lo agrega al carrito (si
 pertenece al departamento activo del POS). Si en el futuro usas una
 cámara/app de escaneo, sólo necesitas llamar a esa misma función.
 
-## 23. Pendientes conocidos (a definir contigo)
+## 24. Pendientes conocidos (a definir contigo)
 
 - **Datos bancarios, WhatsApp y horarios/dirección de retiro**: ver los tres
   placeholders listados en la sección 20 — son datos reales del negocio que
@@ -491,3 +522,8 @@ cámara/app de escaneo, sólo necesitas llamar a esa misma función.
   sección 10) — no borra datos, sólo obliga a volver a iniciar sesión.
 - **Captcha simple**: una suma, no un reCAPTCHA real (ver sección 19) — es
   suficiente para bots genéricos, no para un ataque dirigido.
+- **Migrar productos ya duplicados a variantes**: si ya tienes, por ejemplo,
+  "Fragancia Vainilla 30gr" y "Fragancia Vainilla 100gr" como productos
+  separados, no se fusionan solos — hay que crear uno nuevo con variantes y
+  desactivar los duplicados a mano (no hay una herramienta de fusión
+  automática todavía).

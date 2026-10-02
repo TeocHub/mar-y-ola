@@ -127,19 +127,39 @@ db.exec(`
   );
 
   CREATE TABLE IF NOT EXISTS productos (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    codigo_barras    TEXT UNIQUE,
-    nombre           TEXT NOT NULL,
-    descripcion      TEXT DEFAULT '',
-    precio           INTEGER NOT NULL,           -- CLP, sin decimales
-    stock            INTEGER NOT NULL DEFAULT 0,
-    categoria        TEXT NOT NULL,              -- ej: "Velas de Postre" (organización interna/POS)
-    departamento     TEXT NOT NULL CHECK (departamento IN ('decoarte','candeleria')),
-    aroma            TEXT DEFAULT '',            -- ej: "Vainilla Bourbon" — para seguimiento de aromas
-    descuento_frasco INTEGER NOT NULL DEFAULT 0, -- descuento CLP por unidad si el cliente trae su propio envase
-    imagen_url       TEXT DEFAULT '',
-    activo           INTEGER NOT NULL DEFAULT 1,
-    creado_en        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    codigo_barras      TEXT UNIQUE,
+    nombre             TEXT NOT NULL,
+    descripcion        TEXT DEFAULT '',
+    precio             INTEGER NOT NULL,           -- CLP, sin decimales
+    precio_mayorista   INTEGER,                    -- NULL = sin precio al por mayor para este producto
+    cantidad_mayorista INTEGER,                    -- cantidad mínima en el carrito para que aplique precio_mayorista
+    stock              INTEGER NOT NULL DEFAULT 0,
+    categoria          TEXT NOT NULL,              -- ej: "Velas de Postre" (organización interna/POS)
+    departamento       TEXT NOT NULL CHECK (departamento IN ('decoarte','candeleria')),
+    aroma              TEXT DEFAULT '',            -- ej: "Vainilla Bourbon" — para seguimiento de aromas
+    descuento_frasco   INTEGER NOT NULL DEFAULT 0, -- descuento CLP por unidad si el cliente trae su propio envase
+    imagen_url         TEXT DEFAULT '',
+    activo             INTEGER NOT NULL DEFAULT 1,
+    creado_en          TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+
+  -- Variantes de un producto: mismo producto "base" (ej. "Fragancia Vainilla"
+  -- o "Pabilo de madera"), pero con distintos gramajes/metrajes/presentaciones,
+  -- cada una con SU PROPIO precio, precio al por mayor y stock. Si un producto
+  -- no tiene variantes, se sigue vendiendo con productos.precio/stock como
+  -- siempre (esto es 100% opcional, no rompe nada existente).
+  CREATE TABLE IF NOT EXISTS producto_variantes (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    producto_id        INTEGER NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+    nombre             TEXT NOT NULL,              -- "30gr", "100gr", "5 metros"...
+    precio             INTEGER NOT NULL,
+    precio_mayorista   INTEGER,
+    cantidad_mayorista INTEGER,
+    stock              INTEGER NOT NULL DEFAULT 0,
+    codigo_barras      TEXT UNIQUE,
+    orden              INTEGER NOT NULL DEFAULT 0,
+    activo             INTEGER NOT NULL DEFAULT 1
   );
 
   CREATE TABLE IF NOT EXISTS cierres_caja (
@@ -180,6 +200,8 @@ db.exec(`
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     venta_id          INTEGER NOT NULL REFERENCES ventas(id) ON DELETE CASCADE,
     producto_id       INTEGER NOT NULL REFERENCES productos(id),
+    variante_id       INTEGER REFERENCES producto_variantes(id), -- NULL si el producto no tiene variantes
+    variante_nombre   TEXT DEFAULT '',           -- copia histórica de la variante vendida (ej. "100gr")
     nombre_producto   TEXT NOT NULL,             -- copia histórica: si el producto cambia de nombre después, la boleta no se altera
     aroma             TEXT DEFAULT '',           -- copia histórica del aroma vendido, para reportes aunque el producto cambie después
     cantidad          INTEGER NOT NULL,
@@ -223,6 +245,10 @@ migrarColumna('clientes', 'fecha_nacimiento_dia', 'INTEGER');
 migrarColumna('clientes', 'fecha_nacimiento_mes', 'INTEGER');
 migrarColumna('ventas', 'estado_pago', "TEXT NOT NULL DEFAULT 'confirmado'");
 migrarColumna('usuarios', 'activo', 'INTEGER NOT NULL DEFAULT 1');
+migrarColumna('productos', 'precio_mayorista', 'INTEGER');
+migrarColumna('productos', 'cantidad_mayorista', 'INTEGER');
+migrarColumna('venta_items', 'variante_id', 'INTEGER REFERENCES producto_variantes(id)');
+migrarColumna('venta_items', 'variante_nombre', "TEXT DEFAULT ''");
 
 // Los índices se crean recién aquí, DESPUÉS de las migraciones: si se
 // crearan junto con las tablas, en una base de datos ya existente (donde
@@ -237,6 +263,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ventas_cliente ON ventas(cliente_id);
   CREATE INDEX IF NOT EXISTS idx_clientes_rut ON clientes(rut);
   CREATE INDEX IF NOT EXISTS idx_direcciones_cliente ON direcciones_cliente(cliente_id);
+  CREATE INDEX IF NOT EXISTS idx_variantes_producto ON producto_variantes(producto_id);
 `);
 
 // ---------------------------------------------------------------------------

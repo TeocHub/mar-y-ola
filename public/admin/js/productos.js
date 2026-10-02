@@ -23,6 +23,8 @@ const campos = {
   categoria: document.getElementById('pCategoria'),
   aroma: document.getElementById('pAroma'),
   precio: document.getElementById('pPrecio'),
+  precio_mayorista: document.getElementById('pPrecioMayorista'),
+  cantidad_mayorista: document.getElementById('pCantidadMayorista'),
   stock: document.getElementById('pStock'),
   descuento_frasco: document.getElementById('pDescuentoFrasco'),
   codigo_barras: document.getElementById('pCodigoBarras'),
@@ -269,6 +271,8 @@ function cargarEnFormulario(id) {
   campos.categoria.value = p.categoria;
   campos.aroma.value = p.aroma || '';
   campos.precio.value = p.precio;
+  campos.precio_mayorista.value = p.precio_mayorista ?? '';
+  campos.cantidad_mayorista.value = p.cantidad_mayorista ?? '';
   campos.stock.value = p.stock;
   campos.descuento_frasco.value = p.descuento_frasco || 0;
   campos.codigo_barras.value = p.codigo_barras || '';
@@ -276,6 +280,7 @@ function cargarEnFormulario(id) {
   campos.descripcion.value = p.descripcion || '';
 
   fetch(`/api/admin/productos/${id}/etiquetas`).then((r) => r.json()).then((ids) => renderEtiquetasGrid(ids));
+  mostrarSeccionVariantes(id);
 
   formTitulo.textContent = `Editando: ${p.nombre}`;
   btnCancelarEdicion.hidden = false;
@@ -290,6 +295,7 @@ function limpiarFormulario() {
   formMsg.textContent = '';
   formMsg.className = 'prod-form__msg';
   renderEtiquetasGrid([]);
+  ocultarSeccionVariantes();
 }
 btnCancelarEdicion.addEventListener('click', limpiarFormulario);
 
@@ -301,6 +307,8 @@ form.addEventListener('submit', async (e) => {
     categoria: campos.categoria.value.trim(),
     aroma: campos.aroma.value.trim(),
     precio: Number(campos.precio.value),
+    precio_mayorista: campos.precio_mayorista.value === '' ? null : Number(campos.precio_mayorista.value),
+    cantidad_mayorista: campos.cantidad_mayorista.value === '' ? null : Number(campos.cantidad_mayorista.value),
     stock: Number(campos.stock.value),
     descuento_frasco: Number(campos.descuento_frasco.value || 0),
     codigo_barras: campos.codigo_barras.value.trim() || null,
@@ -333,14 +341,112 @@ form.addEventListener('submit', async (e) => {
       body: JSON.stringify({ etiqueta_ids: etiquetaIds }),
     });
 
-    formMsg.textContent = id ? 'Producto actualizado.' : 'Producto agregado.';
+    formMsg.textContent = id ? 'Producto actualizado.' : 'Producto agregado — ahora puedes agregarle variantes si corresponde.';
     formMsg.className = 'prod-form__msg prod-form__msg--ok';
-    limpiarFormulario();
     await cargarProductos();
+    cargarEnFormulario(productoId); // se queda en modo edición: así se pueden agregar variantes de inmediato
   } catch (err) {
     formMsg.textContent = 'Error de conexión con el servidor.';
     formMsg.className = 'prod-form__msg prod-form__msg--error';
   }
+});
+
+// ---------------------------------------------------------------------------
+// Variantes (aroma, gramaje, metraje…)
+// ---------------------------------------------------------------------------
+let variantes = [];
+let varianteProductoId = null;
+
+function ocultarSeccionVariantes() {
+  varianteProductoId = null;
+  document.getElementById('variantesAviso').hidden = false;
+  document.getElementById('variantesAviso').textContent = 'Guarda el producto primero para poder agregarle variantes.';
+  document.getElementById('variantesLista').hidden = true;
+  document.getElementById('varianteFormRow').hidden = true;
+}
+
+async function mostrarSeccionVariantes(productoId) {
+  varianteProductoId = productoId;
+  document.getElementById('variantesAviso').hidden = true;
+  document.getElementById('variantesLista').hidden = false;
+  document.getElementById('varianteFormRow').hidden = false;
+  await cargarVariantes();
+}
+
+async function cargarVariantes() {
+  if (!varianteProductoId) return;
+  const res = await fetch(`/api/admin/productos/${varianteProductoId}/variantes`);
+  variantes = await res.json();
+  renderVariantes();
+}
+
+function renderVariantes() {
+  const cont = document.getElementById('variantesLista');
+  cont.innerHTML = variantes.length ? variantes.map((v) => `
+    <div class="variante-card ${v.activo ? '' : 'row--inactivo'}">
+      <span class="variante-card__nombre">${v.nombre}</span>
+      <span class="variante-card__detalle">
+        $${v.precio.toLocaleString('es-CL')}
+        ${v.precio_mayorista ? ` · mayorista $${v.precio_mayorista.toLocaleString('es-CL')} desde ${v.cantidad_mayorista}` : ''}
+      </span>
+      <label>Stock <input type="number" min="0" class="variante-stock-rapido" value="${v.stock}" data-variante-stock="${v.id}" ${v.activo ? '' : 'disabled'}></label>
+      <div class="variante-card__acciones">
+        ${v.activo
+          ? `<button data-variante-baja="${v.id}">Desactivar</button>`
+          : `<button data-variante-alta="${v.id}">Reactivar</button>`}
+      </div>
+    </div>`).join('') : '<p class="cart-empty">Este producto todavía no tiene variantes.</p>';
+
+  cont.querySelectorAll('[data-variante-stock]').forEach((inp) => {
+    inp.addEventListener('change', () => guardarStockVariante(Number(inp.dataset.varianteStock), inp));
+  });
+  cont.querySelectorAll('[data-variante-baja]').forEach((b) => b.addEventListener('click', () => cambiarActivoVariante(Number(b.dataset.varianteBaja), false)));
+  cont.querySelectorAll('[data-variante-alta]').forEach((b) => b.addEventListener('click', () => cambiarActivoVariante(Number(b.dataset.varianteAlta), true)));
+}
+
+async function guardarStockVariante(id, input) {
+  const stock = Number(input.value);
+  if (!Number.isInteger(stock) || stock < 0) return;
+  const res = await fetch(`/api/admin/productos/${varianteProductoId}/variantes/${id}/stock`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stock }),
+  });
+  if ((await res.json()).ok) {
+    const v = variantes.find((x) => x.id === id);
+    if (v) v.stock = stock;
+    input.style.background = '#E4F0E7';
+    setTimeout(() => { input.style.background = ''; }, 800);
+  }
+}
+
+async function cambiarActivoVariante(id, activo) {
+  await fetch(`/api/admin/productos/${varianteProductoId}/variantes/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ activo }),
+  });
+  await cargarVariantes();
+}
+
+document.getElementById('btnAgregarVariante').addEventListener('click', async () => {
+  if (!varianteProductoId) return;
+  const payload = {
+    nombre: document.getElementById('vNombre').value.trim(),
+    precio: Number(document.getElementById('vPrecio').value),
+    precio_mayorista: document.getElementById('vPrecioMayorista').value === '' ? null : Number(document.getElementById('vPrecioMayorista').value),
+    cantidad_mayorista: document.getElementById('vCantidadMayorista').value === '' ? null : Number(document.getElementById('vCantidadMayorista').value),
+    stock: Number(document.getElementById('vStock').value || 0),
+  };
+  const res = await fetch(`/api/admin/productos/${varianteProductoId}/variantes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!data.ok) { alert(data.error || 'No se pudo agregar la variante.'); return; }
+  ['vNombre', 'vPrecio', 'vPrecioMayorista', 'vCantidadMayorista', 'vStock'].forEach((id) => { document.getElementById(id).value = ''; });
+  await cargarVariantes();
 });
 
 socket.on('catalogo:actualizado', cargarProductos);

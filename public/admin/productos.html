@@ -84,6 +84,34 @@
       </div>
 
       <div class="prod-form__row">
+        <label>Precio al por mayor (opcional — sólo si este producto NO usa variantes abajo)</label>
+        <div class="prod-form__grid">
+          <div class="prod-form__row">
+            <label for="pPrecioMayorista">Precio por unidad al por mayor</label>
+            <input type="number" id="pPrecioMayorista" min="0" step="10" placeholder="Déjalo vacío si no aplica">
+          </div>
+          <div class="prod-form__row">
+            <label for="pCantidadMayorista">Desde cuántas unidades</label>
+            <input type="number" id="pCantidadMayorista" min="2" step="1" placeholder="Ej: 10">
+          </div>
+        </div>
+      </div>
+
+      <div class="prod-form__row" id="variantesSeccion">
+        <label>Variantes (aroma, gramaje, metraje…) — cada una con su propio precio y stock</label>
+        <p class="pos-extra-msg" id="variantesAviso">Guarda el producto primero para poder agregarle variantes.</p>
+        <div id="variantesLista" hidden></div>
+        <div class="campo-con-boton campo-con-boton--variante" id="varianteFormRow" hidden>
+          <input type="text" id="vNombre" placeholder="Nombre (ej: 100gr)">
+          <input type="number" id="vPrecio" min="0" step="10" placeholder="Precio">
+          <input type="number" id="vPrecioMayorista" min="0" step="10" placeholder="Precio mayorista (opc.)">
+          <input type="number" id="vCantidadMayorista" min="2" step="1" placeholder="Desde cuántas (opc.)">
+          <input type="number" id="vStock" min="0" step="1" placeholder="Stock">
+          <button type="button" class="btn btn--ghost" id="btnAgregarVariante">Agregar variante</button>
+        </div>
+      </div>
+
+      <div class="prod-form__row">
         <label>Categorías de la tienda (etiquetas) — puedes marcar varias</label>
         <div class="etiquetas-grid" id="etiquetasGrid"></div>
         <p class="pos-extra-msg" style="margin-top:8px;">

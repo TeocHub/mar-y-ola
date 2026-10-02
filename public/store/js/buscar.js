@@ -15,8 +15,10 @@ async function cargarEtiquetasSelects() {
 }
 
 function tarjetaHTML(p) {
-  const agotado = p.stock <= 0;
-  const stockBajo = !agotado && p.stock <= 4;
+  const tieneVariantes = p.tiene_variantes;
+  const agotado = tieneVariantes ? (p.variantes || []).every((v) => v.stock <= 0) : p.stock <= 0;
+  const stockBajo = !tieneVariantes && !agotado && p.stock <= 4;
+  const precioLabel = tieneVariantes ? `Desde $${(p.precio_desde ?? p.precio).toLocaleString('es-CL')}` : `$${p.precio.toLocaleString('es-CL')}`;
   todosPorId.set(p.id, p);
   return `
     <article class="product-card ${agotado ? 'is-agotado' : ''}">
@@ -25,11 +27,13 @@ function tarjetaHTML(p) {
         <div class="product-card__body">
           <span class="product-card__cat">${p.categoria}${p.aroma ? ` · ${p.aroma}` : ''}</span>
           <h3 class="product-card__name">${p.nombre}</h3>
-          <span class="product-card__stock ${stockBajo ? 'is-low' : ''}">${agotado ? 'Agotado' : stockBajo ? `¡Últimas ${p.stock} unidades!` : 'Disponible'}</span>
-          <span class="product-card__price">$${p.precio.toLocaleString('es-CL')}</span>
+          <span class="product-card__stock ${stockBajo ? 'is-low' : ''}">${agotado ? 'Agotado' : tieneVariantes ? `${p.variantes.length} opciones` : stockBajo ? `¡Últimas ${p.stock} unidades!` : 'Disponible'}</span>
+          <span class="product-card__price">${precioLabel}</span>
         </div>
       </a>
-      <button class="product-card__addbtn" data-add="${p.id}" ${agotado ? 'disabled' : ''}>${agotado ? 'Agotado' : 'Agregar al carrito'}</button>
+      ${tieneVariantes
+        ? `<a href="producto.html?id=${p.id}" class="product-card__addbtn" style="text-align:center; text-decoration:none; display:block;">${agotado ? 'Agotado' : 'Ver opciones'}</a>`
+        : `<button class="product-card__addbtn" data-add="${p.id}" ${agotado ? 'disabled' : ''}>${agotado ? 'Agotado' : 'Agregar al carrito'}</button>`}
     </article>`;
 }
 

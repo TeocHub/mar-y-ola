@@ -96,15 +96,20 @@ a { color: inherit; text-decoration: none; }
 .material-box:nth-child(4n+4) { background: linear-gradient(150deg, #8E6B8F, #55385A); }
 
 /* ---------- Productos destacados ---------- */
-.destacados { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; padding: 44px 0; }
+/* min-width: 0 en cada eslabón de la cadena (columna grid → item flex → la
+   pista con scroll) — sin esto, un grid/flex item nunca se achica más allá
+   del tamaño natural de su contenido por defecto, así que en vez de recortar
+   el carrusel y dejarlo scrollear, el navegador (sobre todo Android) termina
+   encogiendo TODA la página para que quepa el carrusel completo sin cortar. */
+.destacados { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; padding: 44px 0; }
 .destacados__intro h2 { font-size: 1.7rem; line-height: 1.15; }
 .destacados__intro p { font-size: 0.85rem; color: var(--ink-soft); margin-top: 10px; }
-.destacados__carousel { display: flex; align-items: center; gap: 10px; }
+.destacados__carousel { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .destacados__track {
   display: flex; gap: 16px; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory;
-  padding: 6px 2px;
+  padding: 6px 2px; min-width: 0; flex: 1;
 }
-.destacados__track .product-card { min-width: 190px; max-width: 190px; scroll-snap-align: start; }
+.destacados__track .product-card { min-width: 190px; max-width: 190px; scroll-snap-align: start; flex-shrink: 0; }
 .carousel-flecha {
   flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--sand-200);
   background: var(--white); font-size: 1.1rem; color: var(--ocean-900);
@@ -279,7 +284,16 @@ a { color: inherit; text-decoration: none; }
 
 .relacionados { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--sand-200); }
 .relacionados h2 { font-size: 1.3rem; margin-bottom: 18px; }
-.relacionados .product-card { text-decoration: none; color: inherit; }
+.relacionados__carousel { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.relacionados__track {
+  display: flex; gap: 14px; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory;
+  padding: 4px 2px; min-width: 0; flex: 1;
+}
+.product-card--mini { text-decoration: none; color: inherit; min-width: 140px; max-width: 140px; flex-shrink: 0; scroll-snap-align: start; }
+.product-card--mini .product-card__body { padding: 10px 12px 12px; gap: 3px; }
+.product-card--mini .product-card__name { font-size: 0.85rem; }
+.product-card--mini .product-card__price { font-size: 0.85rem; }
+.product-card--mini .product-card__cat { font-size: 0.66rem; }
 
 /* ---------- Búsqueda avanzada ---------- */
 .filtros-panel { background: var(--white); border: 1px solid var(--sand-200); border-radius: var(--radius); padding: 22px; margin: 20px 0; }
