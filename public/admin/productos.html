@@ -102,12 +102,14 @@
         <p class="pos-extra-msg" id="variantesAviso">Guarda el producto primero para poder agregarle variantes.</p>
         <div id="variantesLista" hidden></div>
         <div class="campo-con-boton campo-con-boton--variante" id="varianteFormRow" hidden>
+          <input type="hidden" id="varianteEditId">
           <input type="text" id="vNombre" placeholder="Nombre (ej: 100gr)">
           <input type="number" id="vPrecio" min="0" step="10" placeholder="Precio">
           <input type="number" id="vPrecioMayorista" min="0" step="10" placeholder="Precio mayorista (opc.)">
           <input type="number" id="vCantidadMayorista" min="2" step="1" placeholder="Desde cuántas (opc.)">
           <input type="number" id="vStock" min="0" step="1" placeholder="Stock">
           <button type="button" class="btn btn--ghost" id="btnAgregarVariante">Agregar variante</button>
+          <button type="button" class="btn btn--ghost" id="btnCancelarVariante" hidden>Cancelar edición</button>
         </div>
       </div>
 

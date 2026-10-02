@@ -370,6 +370,7 @@ async function mostrarSeccionVariantes(productoId) {
   document.getElementById('variantesAviso').hidden = true;
   document.getElementById('variantesLista').hidden = false;
   document.getElementById('varianteFormRow').hidden = false;
+  limpiarFormularioVariante();
   await cargarVariantes();
 }
 
@@ -391,6 +392,7 @@ function renderVariantes() {
       </span>
       <label>Stock <input type="number" min="0" class="variante-stock-rapido" value="${v.stock}" data-variante-stock="${v.id}" ${v.activo ? '' : 'disabled'}></label>
       <div class="variante-card__acciones">
+        <button data-variante-editar="${v.id}">Editar</button>
         ${v.activo
           ? `<button data-variante-baja="${v.id}">Desactivar</button>`
           : `<button data-variante-alta="${v.id}">Reactivar</button>`}
@@ -400,9 +402,31 @@ function renderVariantes() {
   cont.querySelectorAll('[data-variante-stock]').forEach((inp) => {
     inp.addEventListener('change', () => guardarStockVariante(Number(inp.dataset.varianteStock), inp));
   });
+  cont.querySelectorAll('[data-variante-editar]').forEach((b) => b.addEventListener('click', () => cargarVarianteEnFormulario(Number(b.dataset.varianteEditar))));
   cont.querySelectorAll('[data-variante-baja]').forEach((b) => b.addEventListener('click', () => cambiarActivoVariante(Number(b.dataset.varianteBaja), false)));
   cont.querySelectorAll('[data-variante-alta]').forEach((b) => b.addEventListener('click', () => cambiarActivoVariante(Number(b.dataset.varianteAlta), true)));
 }
+
+function cargarVarianteEnFormulario(id) {
+  const v = variantes.find((x) => x.id === id);
+  if (!v) return;
+  document.getElementById('varianteEditId').value = v.id;
+  document.getElementById('vNombre').value = v.nombre;
+  document.getElementById('vPrecio').value = v.precio;
+  document.getElementById('vPrecioMayorista').value = v.precio_mayorista ?? '';
+  document.getElementById('vCantidadMayorista').value = v.cantidad_mayorista ?? '';
+  document.getElementById('vStock').value = v.stock;
+  document.getElementById('btnAgregarVariante').textContent = 'Guardar cambios';
+  document.getElementById('btnCancelarVariante').hidden = false;
+}
+
+function limpiarFormularioVariante() {
+  document.getElementById('varianteEditId').value = '';
+  ['vNombre', 'vPrecio', 'vPrecioMayorista', 'vCantidadMayorista', 'vStock'].forEach((id) => { document.getElementById(id).value = ''; });
+  document.getElementById('btnAgregarVariante').textContent = 'Agregar variante';
+  document.getElementById('btnCancelarVariante').hidden = true;
+}
+document.getElementById('btnCancelarVariante').addEventListener('click', limpiarFormularioVariante);
 
 async function guardarStockVariante(id, input) {
   const stock = Number(input.value);
@@ -431,6 +455,7 @@ async function cambiarActivoVariante(id, activo) {
 
 document.getElementById('btnAgregarVariante').addEventListener('click', async () => {
   if (!varianteProductoId) return;
+  const editId = document.getElementById('varianteEditId').value;
   const payload = {
     nombre: document.getElementById('vNombre').value.trim(),
     precio: Number(document.getElementById('vPrecio').value),
@@ -438,14 +463,15 @@ document.getElementById('btnAgregarVariante').addEventListener('click', async ()
     cantidad_mayorista: document.getElementById('vCantidadMayorista').value === '' ? null : Number(document.getElementById('vCantidadMayorista').value),
     stock: Number(document.getElementById('vStock').value || 0),
   };
-  const res = await fetch(`/api/admin/productos/${varianteProductoId}/variantes`, {
-    method: 'POST',
+  const url = editId ? `/api/admin/productos/${varianteProductoId}/variantes/${editId}` : `/api/admin/productos/${varianteProductoId}/variantes`;
+  const res = await fetch(url, {
+    method: editId ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   const data = await res.json();
-  if (!data.ok) { alert(data.error || 'No se pudo agregar la variante.'); return; }
-  ['vNombre', 'vPrecio', 'vPrecioMayorista', 'vCantidadMayorista', 'vStock'].forEach((id) => { document.getElementById(id).value = ''; });
+  if (!data.ok) { alert(data.error || 'No se pudo guardar la variante.'); return; }
+  limpiarFormularioVariante();
   await cargarVariantes();
 });
 
