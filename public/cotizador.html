@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cotizador · Mar y Ola</title>
+<title>Cotizaciones · Mar y Ola</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/css/app.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -37,8 +39,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="top">
-  <div class="brand"><img id="logoTop" alt="Logo Mar y Ola"><div><h1>Cotizador</h1><p>Mar y Ola · Deco Arte <span class="who" id="who"></span></p></div></div>
-  <div class="acts"><span class="status" id="status" role="status"></span><a class="back" href="index.html">Panel</a><button class="ghost" id="nueva">Nueva</button><button id="histBtn">Historial</button><button id="guardar">Guardar</button><button class="primary" id="pdf">Descargar PDF</button></div>
+  <div class="brand"><div><h1>Cotizaciones</h1><p>Cotiza como <span class="seg" role="group" aria-label="Departamento" id="deptoSeg"><button data-d="candeleria" aria-pressed="true">Candelería</button><button data-d="decoarte" aria-pressed="false">Decoarte</button></span></p></div></div>
+  <div class="acts"><span class="status" id="status" role="status"></span><button class="ghost" id="nueva">Nueva</button><button id="histBtn">Historial</button><button id="guardar">Guardar</button><button class="primary" id="pdf">Descargar PDF</button></div>
 </header>
 <main class="wrap">
 <style>
@@ -59,8 +61,8 @@ details[open].sec summary{margin-bottom:14px}
 </style>
 <section class="form">
   <details class="sec" id="empresaBox">
-    <summary>Nuestros datos</summary>
-    <p class="hint">Son compartidos por todo el equipo y aparecen en cada cotización.</p>
+    <summary id="empSum">Datos de Candelería</summary>
+    <p class="hint">Cada departamento tiene sus propios datos. Se comparten entre ambas cuentas y aparecen en cada cotización de ese departamento.</p>
     <div class="grid">
       <label>Nombre comercial<input id="e_marca"></label>
       <label>Razón social<input id="e_razon"></label>
@@ -100,6 +102,9 @@ details[open].sec summary{margin-bottom:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .chip{min-height:40px;padding:0 14px;font-size:14px;background:transparent;border-color:var(--gold);color:var(--ink)}
 .chip b{font-weight:600;color:var(--teal);margin-left:6px}
+.chip.cost{border-style:solid;background:var(--card)}
+.chip.cost img{width:26px;height:26px;border-radius:50%;object-fit:cover;margin:0 8px 0 -6px}
+.brand .seg{vertical-align:middle;margin-left:6px}.brand p{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .item{border-top:1px dashed var(--line);padding:14px 0 4px;display:grid;grid-template-columns:minmax(0,1.4fr) 90px 120px;gap:10px 12px;position:relative}
 .item:first-of-type{border-top:0;padding-top:2px}
 .item .desc{grid-column:1/-1}
@@ -123,8 +128,9 @@ details[open].sec summary{margin-bottom:14px}
 </style>
   <div class="sec">
     <h2>Productos</h2>
-    <p class="hint">Busca un producto de la tienda o toca uno del catálogo rápido para sumarlo. Para guardar uno nuevo (con sus fotos, si tiene), llénalo abajo y usa «Guardar en catálogo». Mantén presionado o clic derecho sobre un producto guardado para quitarlo.</p>
-    <label style="margin-bottom:14px">Buscar en productos de la tienda<input id="buscarProd" list="prodList" placeholder="Escribe el nombre…" autocomplete="off"></label><datalist id="prodList"></datalist>
+    <p class="hint">Toca un producto costeado para sumarlo con su precio y foto. También puedes escribir una línea libre y usar «Guardar en catálogo» para tenerla a mano (mantén presionado o clic derecho para quitarla).</p>
+    <label style="margin-bottom:14px">Buscar producto<input id="buscarProd" type="search" placeholder="Filtrar por nombre…" autocomplete="off"></label>
+    <div class="chips" id="chipsCost"></div>
     <div class="chips" id="chips"></div>
     <div id="items"></div>
     <div class="addrow"><button id="addItem">Agregar línea</button></div>
@@ -213,6 +219,8 @@ dialog::backdrop{background:#0f2422aa}
   <div class="hgrid" id="histList"></div>
 </dialog>
 
+<script src="/js/app.js"></script>
+<script src="/js/calc.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
@@ -222,35 +230,41 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clp=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
 const num=v=>{const n=parseFloat(String(v).replace(/\./g,'').replace(',','.'));return isFinite(n)?n:0};
-const store={get(k,d){try{const v=localStorage.getItem('myoc_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('myoc_'+k,JSON.stringify(v))}catch(e){if(typeof msg==='function')msg('El borrador local quedó sin espacio por las fotos: usa «Guardar» para no perderlas.')}}};
+const store={get(k,d){try{const v=localStorage.getItem('myot_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('myot_'+k,JSON.stringify(v))}catch(e){if(typeof msg==='function')msg('El borrador local quedó sin espacio por las fotos: usa «Guardar» para no perderlas.')}}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtFecha=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-CL',{day:'numeric',month:'long',year:'numeric'})};
 const addDays=(s,n)=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d+n);return x.toLocaleDateString('es-CL',{day:'numeric',month:'long',year:'numeric'})};
 
-const EMP_DEF={marca:'Deco Arte',razon:'Mar y Ola Spa',rut:'77.703.411-1',dir:'Av. Italia 1571, Local 32',comuna:'Ñuñoa, Santiago',fono:'',mail:'mramirez@aghoteleria.cl',banco:'BancoEstado',cta:'Cuenta Vista 355-7-156360-4'};
+const EMP_DEC={marca:'Deco Arte',razon:'Mar y Ola Spa',rut:'77.703.411-1',dir:'Av. Italia 1571, Local 32',comuna:'Ñuñoa, Santiago',fono:'',mail:'mramirez@aghoteleria.cl',banco:'BancoEstado',cta:'Cuenta Vista 355-7-156360-4'};
+const EMP_CAN={marca:'Candelería',razon:'Mar y Ola Spa',rut:'77.703.411-1',dir:'',comuna:'Ñuñoa, Santiago',fono:'',mail:'',banco:'BancoEstado',cta:'Cuenta Vista 355-7-156360-4'};
+const EMP_DEF={candeleria:EMP_CAN,decoarte:EMP_DEC};
+const DEP={candeleria:'Candelería',decoarte:'Decoarte'};
 const COND_DEF=[['Aromas','A definir por el cliente según los aromas disponibles'],['Colores','A definir por el cliente según los colores disponibles'],['Despacho','Lo paga el cliente al recibir'],['Forma de pago','50% al aceptar la orden de compra, saldo contra entrega'],['Plazo de entrega','15 días hábiles desde aceptada la orden de compra'],['','']];
-const CAT_DEF=[{ref:'Vela aromática de soya',desc:'Vela de soya en forma de rosa\nAromas y colores variados',precio:2600}];
+const CAT_DEF=[];
 
-let emp=Object.assign({},EMP_DEF),condDef=COND_DEF,siguiente=null,rol='',dirty=false;
+let emps={candeleria:Object.assign({},EMP_CAN),decoarte:Object.assign({},EMP_DEC)},emp=emps.candeleria,condDef=COND_DEF,siguiente=null,dirty=false,costeo=null;
 const fid=()=>'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const norm=it=>{if(it.foto){it.fotos=[{id:fid(),src:it.foto,w:it.fw||1,h:it.fh||1}];delete it.foto;delete it.fw;delete it.fh}if(!Array.isArray(it.fotos))it.fotos=[];return it};
 let cat=CAT_DEF.map(norm);
 let q=store.get('draft',null)||blank();
 q.items.forEach(norm);
-function blank(){return{id:null,num:null,fecha:today(),val:15,iva:'neto',anexo:'si',desc:'',c:{emp:'',rut:'',cont:'',fono:'',mail:''},items:[],cond:JSON.parse(JSON.stringify(condDef))}}
+function blank(){return{id:null,num:null,depto:lastDepto||'candeleria',fecha:today(),val:15,iva:'neto',anexo:'si',desc:'',c:{emp:'',rut:'',cont:'',fono:'',mail:''},items:[],cond:JSON.parse(JSON.stringify(condDef))}}
 
+var lastDepto;
 const dn=()=>q.num||siguiente||'—';
 const ef=['marca','razon','rut','dir','comuna','fono','mail','banco','cta'];
 const cf=['emp','rut','cont','fono','mail'];
 function fill(){
+  if(!emps[q.depto])q.depto='candeleria';lastDepto=q.depto;emp=emps[q.depto];$('empSum').textContent='Datos de '+DEP[q.depto];
+  document.querySelectorAll('#deptoSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===q.depto));
   ef.forEach(k=>$('e_'+k).value=emp[k]||'');
   $('q_num').value=q.num?q.num:(siguiente?siguiente+' (al guardar)':'Se asigna al guardar');$('q_fecha').value=q.fecha;$('q_val').value=q.val;$('q_iva').value=q.iva;$('q_anexo').value=q.anexo||'si';$('q_desc').value=q.desc;
   cf.forEach(k=>$('c_'+k).value=q.c[k]||'');
-  drawItems();drawConds();drawChips();render();
+  drawItems();drawConds();drawChips();if(costeo)drawCost();render();
 }
-ef.forEach(k=>$('e_'+k).addEventListener('input',e=>{emp[k]=e.target.value;pushCfg({emp});render()}));
+ef.forEach(k=>$('e_'+k).addEventListener('input',e=>{emp[k]=e.target.value;pushCfg({emp:emps});render()}));
 cf.forEach(k=>$('c_'+k).addEventListener('input',e=>{q.c[k]=e.target.value;save()}));
-[['q_fecha','fecha'],['q_val','val'],['q_iva','iva'],['q_anexo','anexo'],['q_desc','desc']].forEach(([id,k])=>$(id).addEventListener('input',e=>{q[k]=e.target.value;save()}));
+[['q_fecha','fecha'],['q_val','val'],['q_iva','iva'],['q_anexo','anexo'],['q_desc','desc']].forEach(([id,k])=>$(id).addEventListener('input',e=>{q[k]=e.target.value;save();if(k==='iva')drawCost()}));
 function save(){dirty=true;store.set('draft',q);render()}
 
 function drawChips(){
@@ -349,7 +363,7 @@ function render(){
   const to=[['Empresa',c.emp],['RUT',c.rut],['Contacto',c.cont],['Teléfono',c.fono],['Correo',c.mail]].filter(x=>x[1]);
   $('paper').innerHTML=`
   <div class="p-head">
-    <div class="p-from"><img src="${LOGO}" alt=""><div><b>${esc(emp.razon)}</b><span>${esc(emp.marca)}</span><span>RUT ${esc(emp.rut)}</span><span>${esc(emp.dir)}${emp.comuna?', '+esc(emp.comuna):''}</span>${emp.fono?`<span>${esc(emp.fono)}</span>`:''}<span>${esc(emp.mail)}</span></div></div>
+    <div class="p-from"><img src="${LOGO}" alt=""><div><b>${esc(emp.razon)}</b><span>${esc(emp.marca)}</span><span>RUT ${esc(emp.rut)}</span>${[emp.dir,emp.comuna].filter(Boolean).length?`<span>${esc([emp.dir,emp.comuna].filter(Boolean).join(', '))}</span>`:''}${emp.fono?`<span>${esc(emp.fono)}</span>`:''}${emp.mail?`<span>${esc(emp.mail)}</span>`:''}</div></div>
     <div class="p-q"><h3>Cotización</h3><span class="n">N° ${esc(dn())}</span><span>${esc(fmtFecha(q.fecha))}</span></div>
   </div>
   <div class="p-rule"></div>
@@ -435,10 +449,10 @@ function buildPDF(){
   return doc;
 }
 
-const API='/api/admin/cotizaciones';
+const API='/api/cotizaciones';
 async function api(path,opt={}){
   const r=await fetch(API+path,Object.assign({headers:{'Content-Type':'application/json'},credentials:'same-origin'},opt));
-  if(r.status===401){location.href='login.html';throw new Error('sin sesión')}
+  if(r.status===401){location.href='/login.html';throw new Error('sin sesión')}
   const d=await r.json().catch(()=>({ok:false,error:'Respuesta inválida del servidor.'}));
   if(!r.ok||d.ok===false)throw new Error(d.error||('Error '+r.status));
   return d;
@@ -488,7 +502,7 @@ async function loadHist(){
       <span class="n">N° ${esc(c.numero)}</span><span class="e">${esc(c.cliente_empresa||'Sin cliente')}</span>
       <span class="m">${esc(c.cliente_contacto)}</span><span class="t">${clp(c.total)}</span>
       <span class="m">${esc(fmtDT(c.creado_en))}${c.creado_por?' · '+esc(c.creado_por):''}</span>
-      <span class="b"><button data-h="open" data-id="${esc(c.id)}">Abrir</button><button class="ghost" data-h="dup" data-id="${esc(c.id)}">Duplicar</button>${rol==='admin'?`<button class="ghost" data-h="del" data-id="${esc(c.id)}" data-n="${esc(c.numero)}">Eliminar</button>`:''}</span></div>`).join(''):'<p class="empty">No hay cotizaciones guardadas'+(qq?' con esa búsqueda.':' todavía.')+'</p>';
+      <span class="b"><button data-h="open" data-id="${esc(c.id)}">Abrir</button><button class="ghost" data-h="dup" data-id="${esc(c.id)}">Duplicar</button>${true?`<button class="ghost" data-h="del" data-id="${esc(c.id)}" data-n="${esc(c.numero)}">Eliminar</button>`:''}</span></div>`).join(''):'<p class="empty">No hay cotizaciones guardadas'+(qq?' con esa búsqueda.':' todavía.')+'</p>';
   }catch(e){$('histList').innerHTML='<p class="empty">No se pudo cargar el historial.</p>'}
 }
 $('histBtn').addEventListener('click',()=>{$('hist').showModal();loadHist()});
@@ -506,34 +520,43 @@ $('histList').addEventListener('click',async e=>{
   }catch(er){msg('No se pudo abrir: '+er.message)}
 });
 
-// Productos de la tienda
-let prods=[];
-async function loadProds(){
-  try{const r=await fetch('/api/admin/productos',{credentials:'same-origin'});if(!r.ok)return;prods=(await r.json()).filter(p=>p.activo);
-    $('prodList').innerHTML=prods.map(p=>`<option value="${esc(p.nombre)}">${clp(p.precio)}${p.departamento?' · '+esc(p.departamento):''}</option>`).join('')}catch(e){}
+// Productos costeados (módulo Costeo)
+$('deptoSeg').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b||b.dataset.d===q.depto)return;q.depto=b.dataset.d;save();fill()});
+function costeados(){
+  if(!costeo)return[];
+  const f=$('buscarProd').value.trim().toLowerCase();
+  return costeo.productos.filter(p=>p.departamento===q.depto&&(!f||p.nombre.toLowerCase().includes(f))).map(p=>({p,c:CALC.costear(p,costeo.map,costeo.ajustes)}));
 }
-$('buscarProd').addEventListener('change',async e=>{
-  const v=e.target.value.trim().toLowerCase();const p=prods.find(x=>x.nombre.toLowerCase()===v);if(!p)return;
-  e.target.value='';
-  const it={ref:p.nombre,desc:[p.descripcion,p.aroma?'Aroma: '+p.aroma:''].filter(Boolean).join('\n'),cant:1,precio:p.precio,fotos:[]};
+function drawCost(){
+  const list=costeados();
+  $('chipsCost').innerHTML=list.length?list.map(({p,c})=>`<button class="chip cost" data-pid="${p.id}">${p.foto?`<img src="${p.foto}" alt="">`:''}${esc(p.nombre)}<b>${clp(q.iva==='bruto'?c.venta.bruto:c.venta.neto)}</b></button>`).join('')
+    :`<span class="empty">${costeo&&costeo.productos.some(p=>p.departamento===q.depto)?'Ningún producto coincide.':'Aún no hay productos costeados de '+DEP[q.depto]+'. Arma sus recetas en <a href="/costeo.html">Costeo y precios</a>.'}</span>`;
+}
+$('buscarProd').addEventListener('input',drawCost);
+$('chipsCost').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pid]');if(!b)return;const x=costeados().find(v=>v.p.id==b.dataset.pid);if(!x)return;
+  const it={ref:x.p.nombre,desc:x.p.descripcion||'',cant:1,precio:q.iva==='bruto'?x.c.venta.bruto:x.c.venta.neto,fotos:[]};
+  if(x.p.foto){try{const im=await new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=x.p.foto});it.fotos.push({id:fid(),src:x.p.foto,w:im.naturalWidth||1,h:im.naturalHeight||1})}catch(er){}}
   q.items.push(it);drawItems();save();
-  if(p.imagen_url){try{const r=await fetch(p.imagen_url);if(r.ok){it.fotos.push(await shrink(await r.blob()));drawItems();save()}}catch(er){}}
   const all=document.querySelectorAll('.item .cant');all[all.length-1]?.focus();all[all.length-1]?.select();
 });
 
 async function boot(){
-  try{const r=await fetch('/api/auth/admin/sesion',{credentials:'same-origin'});const d=await r.json();if(!d.admin){location.href='login.html';return}rol=d.admin.rol;$('who').textContent='· '+d.admin.nombre}catch(e){}
+  await MYO.sesion;
   try{
     const d=await api('/config');const c=d.config||{};siguiente=d.siguiente;
-    if(c.emp)emp=Object.assign({},EMP_DEF,c.emp);
+    if(c.emp&&typeof c.emp==='object'){emps={candeleria:Object.assign({},EMP_CAN,c.emp.candeleria||{}),decoarte:Object.assign({},EMP_DEC,c.emp.decoarte||{})}}
     if(Array.isArray(c.cat))cat=c.cat.map(norm);
     if(Array.isArray(c.cond))condDef=c.cond;
     if(!store.get('draft',null))q=blank();
   }catch(e){msg('No se pudo cargar la configuración compartida: '+e.message)}
-  fill();loadProds();
+  fill();
+  try{const d=await MYO.api('/api/costeo/todo');costeo={productos:d.productos,ajustes:d.ajustes,map:new Map(d.insumos.map(i=>[i.id,i]))};}catch(e){costeo={productos:[],ajustes:{},map:new Map()}}
+  drawCost();
+  const m=location.hash.match(/^#n(\d+)$/);
+  if(m){try{const d=await api('/'+m[1]);const x=d.cotizacion;q=Object.assign(blank(),x.datos);q.items=(q.items||[]).map(norm);q.c=Object.assign({emp:'',rut:'',cont:'',fono:'',mail:''},q.c||{});q.id=x.id;q.num=x.numero;delete q.total;dirty=false;store.set('draft',q);fill();drawCost();msg('Abriste la N° '+x.numero)}catch(er){msg('No se pudo abrir esa cotización.')}history.replaceState(null,'',location.pathname)}
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-$('logoTop').src=LOGO;
 window.addEventListener('load',()=>{akey='';render()});
 boot();
 }

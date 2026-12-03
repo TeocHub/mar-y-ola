@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costeo y precios · Mar y Ola</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+.head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.head h1{font-size:clamp(30px,4vw,42px);color:var(--teal)}
+.head p{margin:6px 0 0;color:var(--soft);max-width:60ch}
+.head .acts{display:flex;flex-wrap:wrap;gap:10px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+.tools input{max-width:300px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.grp{margin:26px 0 12px;font:600 20px Fraunces,Georgia,serif;color:var(--soft)}
+.grp:first-child{margin-top:0}
+/* tarjetas */
+.pc{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:8px;align-content:start;transition:border-color .15s,transform .15s}
+.pc:hover{border-color:var(--gold);transform:translateY(-2px)}
+.pc:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pc .top{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--soft);flex-wrap:wrap}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--goldsoft);color:var(--ink)}
+.tag.dec{background:light-dark(#dfeceb,#1f3a37)}
+.pc h3{font-size:19px}
+.pc .big{font:600 26px Fraunces,Georgia,serif;color:var(--teal);white-space:nowrap}
+.pc .big small{font:400 13px Jost,sans-serif;color:var(--soft)}
+.pc .row{font-size:14px;color:var(--soft)}
+.pc .row b{color:var(--ink);font-weight:500}
+.warn{font-size:13px;font-weight:500;color:var(--warn)}
+.bad{color:var(--bad)}.good{color:var(--ok)}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
+.bar i{display:block;height:100%}
+.c-mat{background:#b08d4a}.c-mano{background:#0f4c4a}.c-otro{background:#8aa8a3}.c-gan{background:light-dark(#d9e8d4,#2d4a33)}
+.lead{background:var(--card);border:1px dashed var(--gold);border-radius:18px;padding:28px;display:grid;gap:12px;justify-items:start;max-width:640px}
+.lead h2{font-size:24px;color:var(--teal)}
+/* editor */
+.dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.dh h2{font-size:24px;color:var(--teal)}
+.dbody{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;padding:20px 22px}
+@media(max-width:760px){.dbody{grid-template-columns:minmax(0,1fr)}}
+.df{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:14px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--bg)}
+.df span{display:flex;flex-wrap:wrap;gap:10px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-content:start}
+.full{grid-column:1/-1}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
+.sect{grid-column:1/-1;font:600 18px Fraunces,Georgia,serif;color:var(--teal);margin-top:10px}
+.rec{grid-column:1/-1;display:grid;gap:8px}
+.ri{display:grid;grid-template-columns:minmax(0,1fr) 96px 72px 34px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.ri select,.ri input{min-height:40px;padding:6px 10px}
+.ri .sub{font-size:14px;text-align:right;white-space:nowrap}
+.ri .u{font-size:13px;color:var(--soft)}
+.ri .x{min-height:34px;width:34px;padding:0;border-radius:50%}
+@media(max-width:520px){.ri{grid-template-columns:minmax(0,1fr) 84px 34px}.ri .sub{grid-column:1/3;text-align:left}.ri select{grid-column:1/-1}}
+.res{position:sticky;top:84px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
+@media(max-width:760px){.res{position:static}}
+.res .k{font-size:13px;color:var(--soft)}
+.res .v{font:600 30px Fraunces,Georgia,serif;color:var(--teal);white-space:nowrap}
+.lines{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;font-size:15px;align-items:center}
+.lines .dot{width:10px;height:10px;border-radius:3px}
+.lines span:nth-child(3n){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pr{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:4px}
+.pr .p{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.pr .p b{font:600 22px Fraunces,Georgia,serif;white-space:nowrap}
+.pr .s{font-size:13px;color:var(--soft)}
+.photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.photo img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#fff}
+.pick{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px dashed var(--gold);border-radius:999px;font-size:14px;color:var(--ink);cursor:pointer;position:relative}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.calc{grid-column:1/-1;background:var(--goldsoft);border-radius:14px;padding:14px 16px;font-size:15px}
+.calc b{font:600 22px Fraunces,Georgia,serif;color:var(--teal)}
+dialog.small{width:min(620px,96vw)}
+dialog.small .dbody{grid-template-columns:minmax(0,1fr)}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="head">
+    <div><h1>Costeo y precios</h1><p>Carga lo que compras, arma la receta de cada producto y mira cuánto te cuesta de verdad y a cuánto conviene venderlo.</p></div>
+    <div class="acts"><button id="ajBtn">Ajustes</button><button class="primary" id="nuevo">Nuevo producto</button></div>
+  </div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Ver"><button data-tab="prod" aria-pressed="true">Productos</button><button data-tab="ins" aria-pressed="false">Insumos</button></div>
+    <div class="seg" role="group" aria-label="Departamento" id="deptoSeg"><button data-d="" aria-pressed="true">Todos</button><button data-d="candeleria" aria-pressed="false">Candelería</button><button data-d="decoarte" aria-pressed="false">Decoarte</button></div>
+    <input id="q" type="search" placeholder="Buscar…" aria-label="Buscar">
+  </div>
+  <div id="view"><p class="empty">Cargando…</p></div>
+</main>
+
+<dialog id="pd" aria-labelledby="pdT">
+  <div class="dh"><h2 id="pdT">Producto</h2><button class="ghost" data-close>Cerrar</button></div>
+  <div class="dbody">
+    <div class="fields">
+      <label class="full">Nombre<input id="p_nombre" placeholder="Ej. Vela de soya en frasco ámbar 180 g"></label>
+      <label>Departamento<select id="p_depto"><option value="candeleria">Candelería</option><option value="decoarte">Decoarte</option></select></label>
+      <label>Categoría<input id="p_cat" list="catsP" placeholder="Ej. Velas de soya"></label>
+      <label class="full">Descripción para cotizaciones<textarea id="p_desc" rows="2" placeholder="Lo que verá el cliente en la cotización"></textarea></label>
+      <div class="full photo" id="p_photo"></div>
+      <h3 class="sect">Receta</h3>
+      <label>Cada tanda rinde (unidades)<input id="p_rend" inputmode="decimal" class="num"></label>
+      <label>Minutos de trabajo por tanda<input id="p_min" inputmode="decimal" class="num"></label>
+      <p class="hint full">Anota las cantidades de toda la tanda. Si haces de a una, la tanda rinde 1 y las cantidades son por unidad.</p>
+      <div class="rec" id="p_items"></div>
+      <div class="full"><button id="addIt">Agregar insumo</button></div>
+      <label>Otros costos por unidad ($)<input id="p_otros" inputmode="numeric" class="num" placeholder="Etiqueta, bolsa…"></label>
+      <span></span>
+      <h3 class="sect">Precio</h3>
+      <label>Margen que buscas (%)<input id="p_mar" inputmode="decimal" class="num"></label>
+      <label>Margen mayorista (%)<input id="p_marM" inputmode="decimal" class="num"></label>
+      <label class="full">Precio al que lo vendes, con IVA ($)<input id="p_fijo" inputmode="numeric" class="num" placeholder="Vacío = usar el sugerido"></label>
+      <label class="full">Notas<textarea id="p_notas" rows="2"></textarea></label>
+    </div>
+    <aside class="res" id="p_res" aria-live="polite"></aside>
+  </div>
+  <div class="df"><span><button class="ghost danger" id="p_del">Eliminar</button><button class="ghost" id="p_dup">Duplicar</button></span><span><button data-close>Cancelar</button><button class="primary" id="p_save">Guardar</button></span></div>
+</dialog>
+<datalist id="catsP"></datalist>
+
+<dialog id="idg" class="small" aria-labelledby="idT">
+  <div class="dh"><h2 id="idT">Insumo</h2><button class="ghost" data-close>Cerrar</button></div>
+  <div class="dbody"><div class="fields">
+    <label class="full">Nombre<input id="i_nombre" placeholder="Ej. Cera de soya C3"></label>
+    <label>Categoría<input id="i_cat" list="catsI"></label>
+    <label>Se mide en<select id="i_uni"><option value="g">gramos (g)</option><option value="ml">mililitros (ml)</option><option value="unidad">unidades</option><option value="cm">centímetros (cm)</option></select></label>
+    <label>Cantidad que compraste<input id="i_cant" inputmode="decimal" class="num" placeholder="Ej. 20000"></label>
+    <label>Lo que pagaste ($)<input id="i_precio" inputmode="numeric" class="num" placeholder="Ej. 85000"></label>
+    <label class="check full"><input type="checkbox" id="i_iva"> El precio que pagaste incluye IVA</label>
+    <label>Merma (%)<input id="i_merma" inputmode="decimal" class="num" placeholder="0"></label>
+    <label>Proveedor<input id="i_prov"></label>
+    <label class="full">Notas<textarea id="i_notas" rows="2"></textarea></label>
+    <div class="calc" id="i_calc"></div>
+  </div></div>
+  <div class="df"><span><button class="ghost danger" id="i_del">Eliminar</button></span><span><button data-close>Cancelar</button><button class="primary" id="i_save">Guardar</button></span></div>
+</dialog>
+<datalist id="catsI"></datalist>
+
+<dialog id="ajd" class="small" aria-labelledby="ajT">
+  <div class="dh"><h2 id="ajT">Ajustes de costeo</h2><button class="ghost" data-close>Cerrar</button></div>
+  <div class="dbody"><div class="fields">
+    <label>Valor de una hora de trabajo ($)<input id="a_hora" inputmode="numeric" class="num"></label>
+    <label>Redondear precios a<select id="a_red"><option value="1">$1</option><option value="10">$10</option><option value="50">$50</option><option value="100">$100</option><option value="500">$500</option><option value="1000">$1.000</option></select></label>
+    <label>Margen por defecto (%)<input id="a_mar" inputmode="decimal" class="num"></label>
+    <label>Margen mayorista por defecto (%)<input id="a_marM" inputmode="decimal" class="num"></label>
+    <label class="check full"><input type="checkbox" id="a_neto"> Costear sin IVA (Mar y Ola recupera el IVA de sus compras con factura)</label>
+    <p class="hint full">El margen es la parte del precio sin IVA que queda como ganancia. Con 60 %, de cada $10.000 netos quedan $6.000 y $4.000 cubren el costo. Los productos que tengan su propio margen no cambian.</p>
+  </div></div>
+  <div class="df"><span></span><span><button data-close>Cancelar</button><button class="primary" id="a_save">Guardar</button></span></div>
+</dialog>
+
+<script src="/js/app.js"></script>
+<script src="/js/calc.js"></script>
+<script>
+{
+const { esc, clp, clpDec, num, api, toast } = window.MYO;
+const { costear, costoUnidad, UNIDAD, UNIDAD_LARGA } = window.CALC;
+const $ = (id) => document.getElementById(id);
+const CATS_I = ['Cera', 'Fragancia', 'Pabilo', 'Envase', 'Colorante', 'Aditivo', 'Empaque', 'Etiqueta', 'Otro'];
+const DEP = { candeleria: 'Candelería', decoarte: 'Decoarte' };
+const pct = (v) => Math.round(v) + ' %';
+const diasDesde = (s) => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? 0 : Math.floor((Date.now() - d) / 864e5); };
+
+let aj = {}, insumos = [], productos = [], insMap = new Map();
+let tab = 'prod', depto = '', query = '';
+
+async function load() {
+  const d = await api('/api/costeo/todo');
+  aj = d.ajustes; insumos = d.insumos; productos = d.productos;
+  insMap = new Map(insumos.map((i) => [i.id, i]));
+  draw();
+}
+
+// ---------- vista ----------
+document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  $('deptoSeg').hidden = tab !== 'prod';
+  $('nuevo').textContent = tab === 'prod' ? 'Nuevo producto' : 'Nuevo insumo';
+  draw();
+}));
+$('deptoSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-d]'); if (!b) return; depto = b.dataset.d;
+  $('deptoSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw();
+});
+$('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
+$('nuevo').addEventListener('click', () => (tab === 'prod' ? openProd(null) : openIns(null)));
+
+function groupBy(arr, key) {
+  const m = new Map();
+  for (const x of arr) { const k = key(x) || 'Sin categoría'; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return [...m.entries()];
+}
+
+function draw() { tab === 'prod' ? drawProds() : drawIns(); }
+
+function drawProds() {
+  if (!insumos.length && !productos.length) {
+    $('view').innerHTML = `<div class="lead"><h2>Empieza por tus insumos</h2><p>Para costear un producto primero necesito saber cuánto pagas por la cera, las fragancias, los pabilos y los envases. Carga cada uno con lo que compraste y lo que pagaste.</p><button class="primary" id="goIns">Cargar el primer insumo</button></div>`;
+    $('goIns').onclick = () => { document.querySelector('[data-tab=ins]').click(); openIns(null); };
+    return;
+  }
+  const list = productos.filter((p) => (!depto || p.departamento === depto) && (!query || (p.nombre + ' ' + p.categoria).toLowerCase().includes(query)));
+  if (!list.length) {
+    $('view').innerHTML = productos.length ? '<p class="empty">Ningún producto coincide.</p>'
+      : `<div class="lead"><h2>Arma tu primer producto</h2><p>Elige los insumos que lleva, cuánto de cada uno y los minutos de trabajo. El precio sugerido aparece solo.</p><button class="primary" id="goP">Nuevo producto</button></div>`;
+    if ($('goP')) $('goP').onclick = () => openProd(null);
+    return;
+  }
+  $('view').innerHTML = groupBy(list, (p) => p.categoria).map(([g, ps]) => `<h2 class="grp">${esc(g)}</h2><div class="grid">${ps.map(cardProd).join('')}</div>`).join('');
+}
+
+function bar(c) {
+  const tot = Math.max(c.venta.neto, c.costo, 1), w = (v) => Math.max(0, v / tot * 100).toFixed(1) + '%';
+  return `<span class="bar" aria-hidden="true"><i class="c-mat" style="width:${w(c.materiales)}"></i><i class="c-mano" style="width:${w(c.mano)}"></i><i class="c-otro" style="width:${w(c.otros)}"></i><i class="c-gan" style="width:${w(Math.max(0, c.ganancia))}"></i></span>`;
+}
+
+function cardProd(p) {
+  const c = costear(p, insMap, aj);
+  const bajo = c.margenReal < c.margen - 0.5;
+  return `<button class="pc" data-p="${p.id}">
+    <span class="top"><span class="tag${p.departamento === 'decoarte' ? ' dec' : ''}">${DEP[p.departamento]}</span>${c.fijado ? 'precio fijado' : 'precio sugerido'}</span>
+    <h3>${esc(p.nombre)}</h3>
+    <span class="big">${clp(c.venta.bruto)} <small>con IVA</small></span>
+    ${bar(c)}
+    <span class="row">Costo <b>${clp(c.costo)}</b> · margen <b class="${bajo ? 'bad' : 'good'}">${pct(c.margenReal)}</b>${bajo ? ` (meta ${pct(c.margen)})` : ''}</span>
+    ${c.incompleto ? '<span class="warn">Falta el precio de algún insumo</span>' : ''}
+  </button>`;
+}
+
+function drawIns() {
+  const list = insumos.filter((i) => !query || (i.nombre + ' ' + i.categoria + ' ' + i.proveedor).toLowerCase().includes(query));
+  if (!insumos.length) {
+    $('view').innerHTML = `<div class="lead"><h2>Carga tu primer insumo</h2><p>Por ejemplo: «Cera de soya», 20.000 g, pagaste $85.000 con IVA. Con eso calculo cuánto cuesta cada gramo.</p><button class="primary" id="goI">Nuevo insumo</button></div>`;
+    $('goI').onclick = () => openIns(null); return;
+  }
+  if (!list.length) { $('view').innerHTML = '<p class="empty">Ningún insumo coincide.</p>'; return; }
+  $('view').innerHTML = groupBy(list, (i) => i.categoria).map(([g, is]) => `<h2 class="grp">${esc(g)}</h2><div class="grid">${is.map((i) => {
+    const cu = costoUnidad(i, aj), dias = diasDesde(i.actualizado_en);
+    return `<button class="pc" data-i="${i.id}">
+      <span class="top">${i.proveedor ? esc(i.proveedor) : '&nbsp;'}</span>
+      <h3>${esc(i.nombre)}</h3>
+      <span class="big">${clpDec(cu)} <small>por ${UNIDAD_LARGA[i.unidad]}</small></span>
+      <span class="row">${num(i.compra_cantidad).toLocaleString('es-CL')} ${UNIDAD[i.unidad]} a <b>${clp(i.compra_precio)}</b> ${i.precio_con_iva ? 'con IVA' : 'neto'}</span>
+      <span class="row">${i.usos ? `Lo usan ${i.usos} producto${i.usos > 1 ? 's' : ''}` : 'Sin usar todavía'}</span>
+      ${!(i.compra_precio > 0) ? '<span class="warn">Sin precio</span>' : dias > 120 ? `<span class="warn">Precio de hace ${Math.round(dias / 30)} meses</span>` : ''}
+    </button>`; }).join('')}</div>`).join('');
+}
+
+$('view').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-p]'); if (p) return openProd(productos.find((x) => x.id == p.dataset.p));
+  const i = e.target.closest('[data-i]'); if (i) openIns(insumos.find((x) => x.id == i.dataset.i));
+});
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+// ---------- producto ----------
+let P = null;
+function insOptions(sel) {
+  return '<option value="">Elige un insumo…</option>' + groupBy(insumos, (i) => i.categoria).map(([g, is]) =>
+    `<optgroup label="${esc(g)}">${is.map((i) => `<option value="${i.id}"${i.id == sel ? ' selected' : ''}>${esc(i.nombre)}</option>`).join('')}</optgroup>`).join('') +
+    '<option value="__new">+ Crear insumo nuevo…</option>';
+}
+function openProd(p) {
+  P = p ? JSON.parse(JSON.stringify(p)) : { id: null, nombre: '', departamento: depto || 'candeleria', categoria: '', descripcion: '', rendimiento: 1, minutos: 0, otros_costos: 0, margen: null, margen_mayorista: null, precio_fijado: null, foto: '', notas: '', items: [] };
+  if (!P.items.length) P.items.push({ insumo_id: '', cantidad: '' });
+  const editing = !!(p && p.id);
+  $('pdT').textContent = editing ? 'Editar producto' : (p ? 'Nuevo producto (copia)' : 'Nuevo producto');
+  $('p_nombre').value = P.nombre; $('p_depto').value = P.departamento; $('p_cat').value = P.categoria; $('p_desc').value = P.descripcion;
+  $('p_rend').value = P.rendimiento; $('p_min').value = P.minutos || ''; $('p_otros').value = P.otros_costos || '';
+  $('p_mar').value = P.margen ?? ''; $('p_marM').value = P.margen_mayorista ?? ''; $('p_fijo').value = P.precio_fijado || ''; $('p_notas').value = P.notas;
+  $('p_mar').placeholder = aj.margen + ' (por defecto)'; $('p_marM').placeholder = aj.margen_mayorista + ' (por defecto)';
+  $('p_del').hidden = $('p_dup').hidden = !editing;
+  $('catsP').innerHTML = [...new Set(productos.map((x) => x.categoria).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join('');
+  drawItems(); drawPhoto(); calcP();
+  $('pd').showModal(); if (!editing) $('p_nombre').focus();
+}
+function drawPhoto() {
+  $('p_photo').innerHTML = (P.foto ? `<img src="${P.foto}" alt="Foto del producto">` : '') +
+    `<label class="pick">${P.foto ? 'Cambiar foto' : 'Agregar foto (para cotizaciones)'}<input type="file" accept="image/*" id="p_file"></label>` +
+    (P.foto ? '<button class="ghost" id="p_nofoto">Quitar foto</button>' : '');
+}
+$('p_photo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { P.foto = await shrink(f, 700); drawPhoto(); } catch (er) { toast('No se pudo leer esa imagen.'); }
+});
+$('p_photo').addEventListener('click', (e) => { if (e.target.id === 'p_nofoto') { P.foto = ''; drawPhoto(); } });
+async function shrink(file, max) {
+  let src; try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); }); }
+  const k = Math.min(1, max / Math.max(src.width, src.height)), w = Math.round(src.width * k), h = Math.round(src.height * k);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(src, 0, 0, w, h);
+  return cv.toDataURL('image/jpeg', 0.8);
+}
+
+function drawItems() {
+  $('p_items').innerHTML = P.items.map((it, i) => {
+    const ins = insMap.get(Number(it.insumo_id));
+    return `<div class="ri" data-r="${i}"><select data-k="insumo_id" aria-label="Insumo">${insOptions(it.insumo_id)}</select>
+      <input data-k="cantidad" inputmode="decimal" class="num" value="${esc(it.cantidad)}" aria-label="Cantidad" placeholder="0">
+      <span class="u">${ins ? UNIDAD[ins.unidad] : ''}</span><button class="ghost x" data-rm aria-label="Quitar insumo">×</button>
+      <span class="sub" data-sub></span></div>`;
+  }).join('');
+  calcP();
+}
+function readP() {
+  P.nombre = $('p_nombre').value; P.departamento = $('p_depto').value; P.categoria = $('p_cat').value; P.descripcion = $('p_desc').value;
+  P.rendimiento = Math.max(1, num($('p_rend').value) || 1); P.minutos = num($('p_min').value); P.otros_costos = num($('p_otros').value);
+  P.margen = $('p_mar').value.trim() === '' ? null : num($('p_mar').value);
+  P.margen_mayorista = $('p_marM').value.trim() === '' ? null : num($('p_marM').value);
+  P.precio_fijado = num($('p_fijo').value) > 0 ? Math.round(num($('p_fijo').value)) : null; P.notas = $('p_notas').value;
+}
+function calcP() {
+  readP();
+  const c = costear(P, insMap, aj);
+  document.querySelectorAll('#p_items .ri').forEach((row, i) => {
+    const l = c.lineas[i]; row.querySelector('[data-sub]').textContent = l && l.ins ? (l.sinPrecio ? 'sin precio' : clp(l.sub)) : '';
+  });
+  const r = P.rendimiento > 1 ? ` (tanda de ${P.rendimiento})` : '';
+  $('p_res').innerHTML = `<div><span class="k">Te cuesta hacer cada unidad</span><div class="v">${clp(c.costo)}</div></div>
+    ${bar(c)}
+    <div class="lines">
+      <i class="dot c-mat"></i><span>Insumos${r}</span><span>${clp(c.materiales)}</span>
+      <i class="dot c-mano"></i><span>Trabajo (${clp(aj.valor_hora)}/hora)</span><span>${clp(c.mano)}</span>
+      <i class="dot c-otro"></i><span>Otros costos</span><span>${clp(c.otros)}</span>
+      <i class="dot c-gan"></i><span>Ganancia por unidad</span><span class="${c.ganancia < 0 ? 'bad' : ''}">${clp(c.ganancia)}</span>
+    </div>
+    ${c.incompleto && c.lineas.length ? '<span class="warn">Algún insumo no tiene precio: el costo sale menor al real.</span>' : ''}
+    <div class="pr"><span class="s">Precio sugerido (margen ${pct(c.margen)})</span><div class="p"><b>${clp(c.sugerido.bruto)}</b><span class="s">${clp(c.sugerido.neto)} neto</span></div>
+      <button class="ghost" id="useSug" style="justify-self:start;padding:0;min-height:32px;color:var(--teal)">Usar este precio</button></div>
+    <div class="pr"><span class="s">Precio mayorista (margen ${pct(c.margenMay)})</span><div class="p"><b>${clp(c.mayorista.bruto)}</b><span class="s">${clp(c.mayorista.neto)} neto</span></div></div>
+    ${c.fijado ? `<div class="pr"><span class="s">Con tu precio de ${clp(c.fijado.bruto)}</span><div class="p"><b class="${c.margenReal < c.margen - 0.5 ? 'bad' : 'good'}">${pct(c.margenReal)} de margen</b><span class="s">ganas ${clp(c.ganancia)} c/u</span></div></div>` : ''}`;
+}
+$('p_res').addEventListener('click', (e) => { if (e.target.id === 'useSug') { const c = costear(P, insMap, aj); $('p_fijo').value = c.sugerido.bruto; calcP(); } });
+$('pd').addEventListener('input', (e) => {
+  const row = e.target.closest('.ri');
+  if (row && e.target.dataset.k === 'cantidad') P.items[row.dataset.r].cantidad = e.target.value;
+  if (!e.target.closest('#p_photo')) calcP();
+});
+$('p_items').addEventListener('change', (e) => {
+  const row = e.target.closest('.ri'); if (!row || e.target.dataset.k !== 'insumo_id') return;
+  if (e.target.value === '__new') { e.target.value = P.items[row.dataset.r].insumo_id || ''; return openIns(null, (ins) => { P.items[row.dataset.r].insumo_id = ins.id; drawItems(); }); }
+  const idx = +row.dataset.r; P.items[idx].insumo_id = e.target.value; drawItems();
+  $('p_items').children[idx].querySelector('[data-k=cantidad]').focus();
+});
+$('p_items').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-rm]')) return; const i = +e.target.closest('.ri').dataset.r;
+  P.items.splice(i, 1); if (!P.items.length) P.items.push({ insumo_id: '', cantidad: '' }); drawItems();
+});
+$('addIt').addEventListener('click', () => { P.items.push({ insumo_id: '', cantidad: '' }); drawItems(); const s = $('p_items').querySelectorAll('select'); s[s.length - 1].focus(); });
+
+function payloadP() {
+  readP();
+  return { ...P, items: P.items.filter((it) => it.insumo_id).map((it) => ({ insumo_id: Number(it.insumo_id), cantidad: num(it.cantidad) })) };
+}
+$('p_save').addEventListener('click', async () => {
+  const body = payloadP(); if (!body.nombre.trim()) { toast('Ponle nombre al producto.'); $('p_nombre').focus(); return; }
+  $('p_save').disabled = true;
+  try {
+    const d = P.id ? await api('/api/costeo/productos/' + P.id, { method: 'PUT', body: JSON.stringify(body) }) : await api('/api/costeo/productos', { method: 'POST', body: JSON.stringify(body) });
+    await load(); $('pd').close(); toast('Producto guardado.');
+  } catch (er) { toast(er.message); } finally { $('p_save').disabled = false; }
+});
+$('p_dup').addEventListener('click', () => { const body = payloadP(); $('pd').close(); openProd({ ...body, id: null, nombre: body.nombre + ' (copia)' }); });
+$('p_del').addEventListener('click', async () => {
+  if (!P.id || !confirm('¿Eliminar «' + P.nombre + '»? Su receta se borra. Las cotizaciones ya hechas no cambian.')) return;
+  try { await api('/api/costeo/productos/' + P.id, { method: 'DELETE' }); $('pd').close(); await load(); toast('Producto eliminado.'); } catch (er) { toast(er.message); }
+});
+
+// ---------- insumo ----------
+let I = null, onInsSaved = null;
+function openIns(i, cb) {
+  onInsSaved = cb || null;
+  I = i ? { ...i } : { id: null, nombre: '', categoria: '', unidad: 'g', compra_cantidad: '', compra_precio: '', precio_con_iva: 1, merma: 0, proveedor: '', notas: '' };
+  $('idT').textContent = i ? 'Editar insumo' : 'Nuevo insumo';
+  $('i_nombre').value = I.nombre; $('i_cat').value = I.categoria; $('i_uni').value = I.unidad; $('i_cant').value = I.compra_cantidad; $('i_precio').value = I.compra_precio;
+  $('i_iva').checked = !!I.precio_con_iva; $('i_merma').value = I.merma || ''; $('i_prov').value = I.proveedor; $('i_notas').value = I.notas;
+  $('catsI').innerHTML = [...new Set([...CATS_I, ...insumos.map((x) => x.categoria)])].map((c) => `<option value="${esc(c)}">`).join('');
+  $('i_del').hidden = !i; calcI(); $('idg').showModal(); if (!i) $('i_nombre').focus();
+}
+function readI() {
+  Object.assign(I, { nombre: $('i_nombre').value, categoria: $('i_cat').value || 'Otro', unidad: $('i_uni').value, compra_cantidad: num($('i_cant').value),
+    compra_precio: Math.round(num($('i_precio').value)), precio_con_iva: $('i_iva').checked ? 1 : 0, merma: num($('i_merma').value), proveedor: $('i_prov').value, notas: $('i_notas').value });
+}
+function calcI() {
+  readI();
+  const cu = costoUnidad(I, aj), u = UNIDAD_LARGA[I.unidad];
+  const usan = I.id ? productos.filter((p) => p.items.some((it) => it.insumo_id === I.id)) : [];
+  $('i_calc').innerHTML = I.compra_cantidad > 0 && I.compra_precio > 0
+    ? `Cada ${u} te cuesta <b>${clpDec(cu)}</b>${aj.costear_neto && I.precio_con_iva ? ' sin IVA' : ''}${I.merma ? `, contando ${I.merma} % de merma` : ''}.` +
+      (I.unidad !== 'unidad' ? ` 100 ${UNIDAD[I.unidad]} cuestan ${clp(cu * 100)}.` : '') +
+      (usan.length ? `<br><span class="hint">Al guardar se actualiza el costo de: ${usan.slice(0, 6).map((p) => esc(p.nombre)).join(', ')}${usan.length > 6 ? ` y ${usan.length - 6} más` : ''}.</span>` : '')
+    : 'Escribe cuánto compraste y cuánto pagaste para calcular el costo por ' + u + '.';
+}
+$('idg').addEventListener('input', calcI);
+$('i_save').addEventListener('click', async () => {
+  readI();
+  if (!I.nombre.trim()) { toast('Ponle nombre al insumo.'); $('i_nombre').focus(); return; }
+  if (!(I.compra_cantidad > 0)) { toast('Indica la cantidad que compraste.'); $('i_cant').focus(); return; }
+  $('i_save').disabled = true;
+  try {
+    const d = I.id ? await api('/api/costeo/insumos/' + I.id, { method: 'PUT', body: JSON.stringify(I) }) : await api('/api/costeo/insumos', { method: 'POST', body: JSON.stringify(I) });
+    const ins = d.insumo, j = insumos.findIndex((x) => x.id === ins.id);
+    if (j >= 0) insumos[j] = { ...insumos[j], ...ins }; else insumos.push(ins);
+    insMap = new Map(insumos.map((x) => [x.id, x]));
+    $('idg').close(); toast('Insumo guardado.');
+    if (onInsSaved) onInsSaved(ins);
+    if ($('pd').open) calcP(); else await load();
+  } catch (er) { toast(er.message); } finally { $('i_save').disabled = false; }
+});
+$('i_del').addEventListener('click', async () => {
+  if (!I.id || !confirm('¿Eliminar «' + I.nombre + '»?')) return;
+  try { await api('/api/costeo/insumos/' + I.id, { method: 'DELETE' }); $('idg').close(); await load(); toast('Insumo eliminado.'); } catch (er) { toast(er.message); }
+});
+
+// ---------- ajustes ----------
+$('ajBtn').addEventListener('click', () => {
+  $('a_hora').value = aj.valor_hora; $('a_red').value = aj.redondeo; $('a_mar').value = aj.margen; $('a_marM').value = aj.margen_mayorista; $('a_neto').checked = !!aj.costear_neto;
+  $('ajd').showModal();
+});
+$('a_save').addEventListener('click', async () => {
+  try {
+    const d = await api('/api/costeo/ajustes', { method: 'PUT', body: JSON.stringify({ valor_hora: num($('a_hora').value), redondeo: Number($('a_red').value), margen: num($('a_mar').value), margen_mayorista: num($('a_marM').value), costear_neto: $('a_neto').checked }) });
+    aj = d.ajustes; $('ajd').close(); draw(); toast('Ajustes guardados: precios recalculados.');
+  } catch (er) { toast(er.message); }
+});
+
+if (location.hash === '#insumos') document.querySelector('[data-tab=ins]').click();
+load().catch((er) => { $('view').innerHTML = '<p class="empty">No se pudo cargar: ' + esc(er.message) + '</p>'; });
+}
+</script>
+</body>
+</html>
