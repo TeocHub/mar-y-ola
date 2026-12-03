@@ -16,6 +16,7 @@ const { Server } = require('socket.io');
 const { resolverEntorno } = require('./middleware/subdomain');
 const apiRoutes = require('./routes/api.routes');
 const authRoutes = require('./routes/auth.routes');
+const cotizacionesRoutes = require('./routes/cotizaciones.routes');
 
 const PORT = process.env.PORT || 3000;
 // Dominio base para cookies compartidas entre subdominios en producción.
@@ -44,6 +45,10 @@ const io = new Server(server, {
 // un proxy en producción (https).
 app.set('trust proxy', 1);
 
+// El cotizador envía fotos de productos (ya comprimidas en el navegador), así
+// que sus rutas aceptan cuerpos más grandes. Va ANTES del parser general:
+// express.json() no vuelve a leer un cuerpo que ya fue leído.
+app.use('/api/admin/cotizaciones', express.json({ limit: '40mb' }));
 app.use(express.json());
 app.use(cookieParser());
 app.use(session({
@@ -135,6 +140,7 @@ app.use(estaticoPorEntorno('main', path.join(__dirname, 'public', 'main')));
 // API compartida (/api/...) — disponible igual desde cualquier entorno.
 // ---------------------------------------------------------------------------
 app.use('/api/auth', authRoutes());
+app.use('/api/admin/cotizaciones', cotizacionesRoutes());
 app.use('/api', apiRoutes(io));
 
 // ---------------------------------------------------------------------------

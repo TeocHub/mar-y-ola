@@ -527,3 +527,21 @@ cámara/app de escaneo, sólo necesitas llamar a esa misma función.
   separados, no se fusionan solos — hay que crear uno nuevo con variantes y
   desactivar los duplicados a mano (no hay una herramienta de fusión
   automática todavía).
+
+
+## Cotizador (admin.maryola.cl/cotizador.html)
+
+Página del equipo para armar cotizaciones y descargarlas en PDF (A4 vertical,
+con anexo fotográfico opcional). Entra cualquier usuario del equipo con su
+sesión (rol `admin` o `vendedor`); sólo el rol `admin` puede eliminar
+cotizaciones del historial.
+
+- El número correlativo lo asigna el servidor al guardar (parte en 122,
+  siguiendo la última hecha en Excel), así dos personas no repiten número.
+- Datos de la empresa, condiciones por defecto y el catálogo rápido (con
+  fotos) se comparten entre todo el equipo (tabla `cotizacion_config`).
+- Cada cotización queda guardada completa, con fotos, en la tabla
+  `cotizaciones`; desde «Historial» se puede abrir, duplicar o eliminar.
+- Se pueden sumar productos de la tienda (buscador) y su foto, si tiene.
+- API: `/api/admin/cotizaciones` (ver `routes/cotizaciones.routes.js`). Estas
+  rutas aceptan cuerpos de hasta 40 MB por las fotos.

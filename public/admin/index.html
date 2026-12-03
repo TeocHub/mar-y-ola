@@ -33,6 +33,7 @@
       <button id="irPos" class="btn btn--primary btn--block">Abrir Punto de Venta</button>
       <button id="irDashboard" class="btn btn--ghost btn--block">Panel del dueño (cuadre de caja)</button>
       <button id="irProductos" class="btn btn--ghost btn--block">Gestionar productos e inventario</button>
+      <button id="irCotizador" class="btn btn--ghost btn--block">Cotizaciones (PDF)</button>
       <button id="irClientes" class="btn btn--ghost btn--block">Socios y clientes</button>
       <button id="irDescuentos" class="btn btn--ghost btn--block">Códigos de descuento</button>
       <button id="irReportes" class="btn btn--ghost btn--block">Reportes y proyecciones</button>
@@ -61,6 +62,9 @@
   });
   document.getElementById('irProductos').addEventListener('click', () => {
     window.location.href = 'productos.html';
+  });
+  document.getElementById('irCotizador').addEventListener('click', () => {
+    window.location.href = 'cotizador.html';
   });
   document.getElementById('irClientes').addEventListener('click', () => {
     window.location.href = 'clientes.html';
