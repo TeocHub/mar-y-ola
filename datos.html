@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Respaldo · Mar y Ola</title>
+<script>try{var t=localStorage.getItem("myo_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f4c4a">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d1b18">
 <link rel="apple-touch-icon" href="img/icono-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <style>
 .page{max-width:900px}
@@ -16,7 +18,7 @@ h1{font-size:clamp(30px,4vw,42px);color:var(--teal);margin-bottom:8px}
 .lead{color:var(--soft);margin:0 0 24px;max-width:62ch}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
-.stat b{display:block;font:600 30px Fraunces,Georgia,serif;color:var(--teal)}
+.stat b{display:block;font:600 30px Figtree,system-ui,sans-serif;color:var(--teal)}
 .stat span{font-size:14px;color:var(--soft)}
 .card h2{font-size:21px;color:var(--teal);margin-bottom:8px}
 .card+.card{margin-top:16px}
