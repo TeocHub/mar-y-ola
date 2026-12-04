@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cotizaciones · Mar y Ola</title>
+<script>try{var t=localStorage.getItem("myo_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f4">
@@ -26,7 +27,7 @@ h1,h2{font-family:Figtree,system-ui,sans-serif;font-weight:600;margin:0;line-hei
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="has-dock">
 <style>
 .top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:22px max(4vw,16px) 18px;border-bottom:1px solid var(--line)}
 .brand{display:flex;gap:14px;align-items:center}.brand img{width:52px;height:52px;border-radius:50%;background:#fff}
@@ -44,7 +45,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 </style>
 <header class="top">
   <div class="brand"><div><h1>Cotizaciones</h1><p>Cotiza como <span class="seg" role="group" aria-label="Departamento" id="deptoSeg"><button data-d="candeleria" aria-pressed="true">Candelería</button><button data-d="decoarte" aria-pressed="false">Decoarte</button></span></p></div></div>
-  <div class="acts"><span class="status" id="status" role="status"></span><button class="ghost" id="nueva">Nueva</button><button id="histBtn">Historial</button><button id="guardar">Guardar</button><button class="primary" id="pdf">Descargar PDF</button></div>
 </header>
 <main class="wrap">
 <style>
@@ -201,6 +201,10 @@ details[open].sec summary{margin-bottom:14px}
   <div id="annex"></div>
 </section>
 </main>
+<div class="dock" role="toolbar" aria-label="Acciones de la cotización"><div class="in">
+  <div class="grp"><button class="ghost" id="nueva">Nueva</button><button id="histBtn">Historial</button></div>
+  <div class="grp right"><button id="guardar">Guardar</button><button class="primary main" id="pdf"><span class="long">Descargar </span>PDF</button></div>
+</div></div>
 
 <style>
 dialog{border:0;border-radius:20px;padding:0;width:min(860px,94vw);max-height:86vh;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px -20px #0008}
@@ -392,7 +396,7 @@ function totRows(t){
   return r;
 }
 
-let tm;function msg(s){$('status').textContent=s;clearTimeout(tm);tm=setTimeout(()=>$('status').textContent='',4000)}
+function msg(s){MYO.toast(s)}
 
 function buildPDF(){
   const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});

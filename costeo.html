@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Costeo y precios · Mar y Ola</title>
+<script>try{var t=localStorage.getItem("myo_tema");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f4">
@@ -47,6 +48,7 @@
 @media(max-width:760px){.dbody{grid-template-columns:minmax(0,1fr)}}
 .df{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:14px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--bg)}
 .df span{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:600px){.df{flex-direction:column-reverse;gap:6px}.df span:last-child{display:grid;grid-template-columns:1fr 2fr}.df span:first-child{justify-content:center}}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-content:start}
 .full{grid-column:1/-1}
 @media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
@@ -79,11 +81,10 @@ dialog.small{width:min(620px,96vw)}
 dialog.small .dbody{grid-template-columns:minmax(0,1fr)}
 </style>
 </head>
-<body>
+<body class="has-dock">
 <main class="page">
   <div class="head">
     <div><h1>Costeo y precios</h1><p>Carga lo que compras, arma la receta de cada producto y mira cuánto te cuesta de verdad y a cuánto conviene venderlo.</p></div>
-    <div class="acts"><button id="ajBtn">Ajustes</button><button class="primary" id="nuevo">Nuevo producto</button></div>
   </div>
   <div class="tools">
     <div class="seg" role="group" aria-label="Ver"><button data-tab="prod" aria-pressed="true">Productos</button><button data-tab="ins" aria-pressed="false">Insumos</button></div>
@@ -92,6 +93,10 @@ dialog.small .dbody{grid-template-columns:minmax(0,1fr)}
   </div>
   <div id="view"><p class="empty">Cargando…</p></div>
 </main>
+<div class="dock" role="toolbar" aria-label="Acciones de costeo"><div class="in">
+  <div class="grp"><button class="ghost" id="ajBtn">Ajustes<span class="long"> de costeo</span></button></div>
+  <div class="grp right"><button class="primary main" id="nuevo">Nuevo producto</button></div>
+</div></div>
 
 <dialog id="pd" aria-labelledby="pdT">
   <div class="dh"><h2 id="pdT">Producto</h2><button class="ghost" data-close>Cerrar</button></div>

@@ -1,7 +1,7 @@
 // sw.js — permite abrir la herramienta sin conexión.
 // Estrategia: muestra lo guardado al tiro y, si hay internet, lo actualiza
 // en segundo plano (la próxima vez que se abra ya está la versión nueva).
-const CACHE = 'maryola-taller-v3';
+const CACHE = 'maryola-taller-v4';
 const ARCHIVOS = [
   './', 'index.html', 'cotizador.html', 'costeo.html', 'datos.html', 'manifest.json', 'favicon.png',
   'css/app.css', 'js/app.js', 'js/store.js', 'js/calc.js',

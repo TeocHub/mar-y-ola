@@ -61,5 +61,28 @@ dialog::backdrop{background:#1d1b18b3}
   .nav .mark{margin-right:0}.nav .mark b{display:none}
   .nav .links{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .nav .links::-webkit-scrollbar{display:none}
-  .nav .links a{white-space:nowrap;padding:8px 10px}
+  .nav .links a{white-space:nowrap;padding:8px 10px;flex:none}
+}
+
+/* Tema elegido a mano (si no, sigue al sistema) */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+.nav .tema{margin-left:auto;flex:none;width:40px;min-height:40px;padding:0;border-radius:50%;border-color:transparent;background:transparent;color:var(--soft)}
+.nav .tema:hover{color:var(--ink);background:var(--goldsoft)}
+.nav .tema svg{width:20px;height:20px}
+
+/* Barra de acciones fija abajo: las acciones principales siempre a mano,
+   a la altura del pulgar en tablet y teléfono. */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom))}
+.dock .in{max-width:1500px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dock .grp{display:flex;gap:8px;align-items:center}
+.dock button{white-space:nowrap}
+body.has-dock{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body.has-dock .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+@media(max-width:600px){
+  .dock{padding-inline:10px}
+  .dock button{padding:0 12px}
+  .dock .grp{gap:4px}
+  .dock .long{display:none}
+  .dock .main{flex:1}.dock .grp.right{flex:1;justify-content:flex-end}
 }
