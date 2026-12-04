@@ -6,9 +6,10 @@
 <title>Costeo y precios · Mar y Ola</title>
 <link rel="icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f4c4a">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1d1b18">
 <link rel="apple-touch-icon" href="img/icono-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <style>
 .head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;justify-content:space-between;margin-bottom:22px}
@@ -18,7 +19,7 @@
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
 .tools input{max-width:300px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.grp{margin:26px 0 12px;font:600 20px Fraunces,Georgia,serif;color:var(--soft)}
+.grp{margin:26px 0 12px;font:600 20px Figtree,system-ui,sans-serif;color:var(--soft)}
 .grp:first-child{margin-top:0}
 /* tarjetas */
 .pc{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:8px;align-content:start;transition:border-color .15s,transform .15s}
@@ -26,17 +27,17 @@
 .pc:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .pc .top{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--soft);flex-wrap:wrap}
 .tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--goldsoft);color:var(--ink)}
-.tag.dec{background:light-dark(#dfeceb,#1f3a37)}
+.tag.dec{background:light-dark(#e9e5df,#33302b)}
 .pc h3{font-size:19px}
-.pc .big{font:600 26px Fraunces,Georgia,serif;color:var(--teal);white-space:nowrap}
-.pc .big small{font:400 13px Jost,sans-serif;color:var(--soft)}
+.pc .big{font:600 26px Figtree,system-ui,sans-serif;color:var(--teal);white-space:nowrap}
+.pc .big small{font:400 13px Figtree,sans-serif;color:var(--soft)}
 .pc .row{font-size:14px;color:var(--soft)}
 .pc .row b{color:var(--ink);font-weight:500}
 .warn{font-size:13px;font-weight:500;color:var(--warn)}
 .bad{color:var(--bad)}.good{color:var(--ok)}
 .bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
 .bar i{display:block;height:100%}
-.c-mat{background:#b08d4a}.c-mano{background:#0f4c4a}.c-otro{background:#8aa8a3}.c-gan{background:light-dark(#d9e8d4,#2d4a33)}
+.c-mat{background:var(--gold)}.c-mano{background:var(--ink)}.c-otro{background:light-dark(#c9bfae,#6d665b)}.c-gan{background:light-dark(#efe6d3,#3a342a)}
 .lead{background:var(--card);border:1px dashed var(--gold);border-radius:18px;padding:28px;display:grid;gap:12px;justify-items:start;max-width:640px}
 .lead h2{font-size:24px;color:var(--teal)}
 /* editor */
@@ -49,7 +50,7 @@
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-content:start}
 .full{grid-column:1/-1}
 @media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}}
-.sect{grid-column:1/-1;font:600 18px Fraunces,Georgia,serif;color:var(--teal);margin-top:10px}
+.sect{grid-column:1/-1;font:600 18px Figtree,system-ui,sans-serif;color:var(--teal);margin-top:10px}
 .rec{grid-column:1/-1;display:grid;gap:8px}
 .ri{display:grid;grid-template-columns:minmax(0,1fr) 96px 72px 34px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .ri select,.ri input{min-height:40px;padding:6px 10px}
@@ -60,20 +61,20 @@
 .res{position:sticky;top:84px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
 @media(max-width:760px){.res{position:static}}
 .res .k{font-size:13px;color:var(--soft)}
-.res .v{font:600 30px Fraunces,Georgia,serif;color:var(--teal);white-space:nowrap}
+.res .v{font:600 30px Figtree,system-ui,sans-serif;color:var(--teal);white-space:nowrap}
 .lines{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;font-size:15px;align-items:center}
 .lines .dot{width:10px;height:10px;border-radius:3px}
 .lines span:nth-child(3n){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pr{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:4px}
 .pr .p{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.pr .p b{font:600 22px Fraunces,Georgia,serif;white-space:nowrap}
+.pr .p b{font:600 22px Figtree,system-ui,sans-serif;white-space:nowrap}
 .pr .s{font-size:13px;color:var(--soft)}
 .photo{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .photo img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#fff}
 .pick{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px dashed var(--gold);border-radius:999px;font-size:14px;color:var(--ink);cursor:pointer;position:relative}
 .pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .calc{grid-column:1/-1;background:var(--goldsoft);border-radius:14px;padding:14px 16px;font-size:15px}
-.calc b{font:600 22px Fraunces,Georgia,serif;color:var(--teal)}
+.calc b{font:600 22px Figtree,system-ui,sans-serif;color:var(--teal)}
 dialog.small{width:min(620px,96vw)}
 dialog.small .dbody{grid-template-columns:minmax(0,1fr)}
 </style>
