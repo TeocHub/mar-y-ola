@@ -1,57 +1,55 @@
-# Mar y Ola · herramienta interna
+# Mar y Ola · Taller
 
-Herramienta de trabajo para las dueñas de Mar y Ola: **cotizaciones en PDF** y
-**costeo de productos**, para Candelería y Decoarte. Ya no incluye tienda web,
-POS ni caja (las ventas se manejan con otra herramienta).
+Herramienta de trabajo de Mar y Ola para **Candelería** y **Decoarte**:
+cotizaciones en PDF y costeo de productos. Es un sitio **100 % estático**: no
+hay servidor ni base de datos en internet.
 
 | Página | Para qué |
 |---|---|
-| `/` Inicio | Accesos rápidos, últimas cotizaciones y productos para revisar (bajo su margen, insumos sin precio o con precio viejo). |
-| `/cotizador.html` | Cotizaciones como Candelería o Decoarte, con fotos y anexo fotográfico. Descarga en PDF A4 vertical. Historial compartido. |
-| `/costeo.html` | Insumos (lo que se compra), recetas de productos, costo real por unidad, precio sugerido y mayorista según margen. |
-| `/cuentas.html` | Cuentas con acceso y respaldo de la base de datos. |
+| `index.html` | Inicio: accesos, últimas cotizaciones y cosas para revisar. |
+| `cotizador.html` | Cotizaciones como Candelería o Decoarte, con fotos y anexo fotográfico. PDF A4 vertical. Historial. |
+| `costeo.html` | Insumos, recetas, costo real por unidad, precio sugerido y mayorista según margen. |
+| `datos.html` | Respaldo: descargar y recuperar todos los datos en un archivo. |
 
-Todas las cuentas tienen acceso completo.
+## Dónde quedan los datos
+
+En el navegador del dispositivo que se usa (IndexedDB), fotos incluidas. Cada
+tablet, teléfono o computador tiene los suyos. Para pasarlos a otro equipo o
+protegerlos, se usa **Respaldo** (`datos.html`), que descarga un `.json` con
+todo y lo puede recuperar.
+
+Ojo: si se borran los datos del navegador o se usa modo incógnito, se pierde
+lo que no esté respaldado.
+
+## Publicar
+
+Cualquier hosting estático sirve: se suben estos archivos tal cual, sin
+compilar nada (GitHub Pages, Cloudflare Pages, Netlify…). Debe ser con
+**https** para que funcione sin conexión y se pueda instalar como app
+(«Agregar a pantalla de inicio»).
+
+Para probar en local: `python3 -m http.server` y abrir http://localhost:8000.
 
 ## Cómo se calcula un precio
 
-1. **Costo de cada insumo** por gramo / ml / unidad / cm = lo que pagaste ÷ lo
-   que compraste. Si la compra incluía IVA y en Ajustes está «Costear sin IVA»,
-   se le saca el 19 %. La merma lo encarece (10 % de merma → ÷ 0,9).
+1. **Costo de cada insumo** por g / ml / unidad / cm = lo pagado ÷ lo
+   comprado. Si la compra incluía IVA y está activo «Costear sin IVA», se le
+   saca el 19 %. La merma lo encarece (10 % → ÷ 0,9).
 2. **Costo por unidad** = (insumos de la tanda + minutos × valor hora) ÷
-   unidades que rinde la tanda + otros costos por unidad.
+   unidades que rinde + otros costos por unidad.
 3. **Precio sugerido** = costo ÷ (1 − margen), más IVA, redondeado hacia
    arriba. El margen es la parte del precio neto que queda como ganancia.
-4. Si se fija un precio a mano, se muestra el margen real que deja.
 
-El cálculo vive en `public/js/calc.js` y lo usan Costeo, Inicio y el Cotizador.
-
-## Correr en local
-
-```bash
-npm install
-npm start          # http://localhost:3000
-```
-
-La base queda en `data/taller.db`. Si no hay ninguna cuenta, `/login.html`
-ofrece crear la primera.
-
-## Producción (Railway)
-
-- Volumen persistente en `/app/data` (o la ruta de `PRODUCTION_DATA_DIR`).
-- Define `SESSION_SECRET` con un valor propio.
-- La primera vez que arranca, si en el volumen está la antigua `maryola.db`,
-  copia desde ahí las cuentas con rol admin (las dueñas), con su misma
-  contraseña. La base antigua no se modifica.
+El cálculo está en `js/calc.js`.
 
 ## Estructura
 
 ```
-server.js                  servidor y protección de páginas
-database.js                esquema de taller.db e importación de cuentas
-lib/auth.js, lib/ajustes.js
-routes/auth.routes.js      ingreso, primera cuenta, cuentas
-routes/cotizaciones.routes.js
-routes/costeo.routes.js
-public/                    páginas, css/app.css, js/app.js, js/calc.js
+index.html, cotizador.html, costeo.html, datos.html
+css/app.css
+js/store.js     guardado local (IndexedDB) y respaldo
+js/app.js       barra superior y utilidades
+js/calc.js      costeo
+js/vendor/      jsPDF y jsPDF-AutoTable (copiados, para funcionar sin conexión)
+sw.js, manifest.json, img/
 ```

@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Costeo y precios · Mar y Ola</title>
-<link rel="icon" href="/favicon.png">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f4c4a">
+<link rel="apple-touch-icon" href="img/icono-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="css/app.css">
 <style>
 .head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;justify-content:space-between;margin-bottom:22px}
 .head h1{font-size:clamp(30px,4vw,42px);color:var(--teal)}
@@ -149,8 +152,9 @@ dialog.small .dbody{grid-template-columns:minmax(0,1fr)}
   <div class="df"><span></span><span><button data-close>Cancelar</button><button class="primary" id="a_save">Guardar</button></span></div>
 </dialog>
 
-<script src="/js/app.js"></script>
-<script src="/js/calc.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/calc.js"></script>
 <script>
 {
 const { esc, clp, clpDec, num, api, toast } = window.MYO;

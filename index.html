@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inicio · Mar y Ola</title>
-<link rel="icon" href="/favicon.png">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f4c4a">
+<link rel="apple-touch-icon" href="img/icono-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="css/app.css">
 <style>
 .hello{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center;margin-bottom:clamp(24px,4vw,44px)}
 @media(max-width:760px){.hello{grid-template-columns:minmax(0,1fr)}}
@@ -32,8 +35,8 @@
   <section class="hello">
     <div><h1 id="saludo">Hola</h1><p>Cotiza para Candelería o Decoarte, y mantén al día lo que cuesta hacer cada producto.</p></div>
     <div class="doors">
-      <a class="door" href="/cotizador.html"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6h16l8 8v28H13z"/><path d="M29 6v8h8M18 24h14M18 30h14M18 36h8"/></svg><b>Nueva cotización</b><span>PDF con fotos, listo para enviar</span></a>
-      <a class="door" href="/costeo.html"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M24 6c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14z"/><path d="M14 30h20v12H14z"/><path d="M24 27v3"/></svg><b>Costear un producto</b><span>Receta, costo real y precio sugerido</span></a>
+      <a class="door" href="cotizador.html"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 6h16l8 8v28H13z"/><path d="M29 6v8h8M18 24h14M18 30h14M18 36h8"/></svg><b>Nueva cotización</b><span>PDF con fotos, listo para enviar</span></a>
+      <a class="door" href="costeo.html"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M24 6c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14z"/><path d="M14 30h20v12H14z"/><path d="M24 27v3"/></svg><b>Costear un producto</b><span>Receta, costo real y precio sugerido</span></a>
     </div>
   </section>
   <div class="cols">
@@ -41,20 +44,21 @@
     <section class="card"><h2>Para revisar</h2><div id="rev"><p class="empty">Cargando…</p></div></section>
   </div>
 </main>
-<script src="/js/app.js"></script>
-<script src="/js/calc.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/calc.js"></script>
 <script>
 {
   const { esc, clp, api } = window.MYO;
   const $ = (id) => document.getElementById(id);
   const DEP = { candeleria: 'Candelería', decoarte: 'Decoarte' };
   const h = new Date().getHours();
-  MYO.sesion.then((u) => { if (u) $('saludo').textContent = (h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + ', ' + u.nombre.split(' ')[0]; });
+  MYO.sesion.then((u) => { $('saludo').textContent = (h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + (u && u.nombre ? ', ' + u.nombre.split(' ')[0] : ''); });
   const fecha = (s) => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }); };
 
   api('/api/cotizaciones').then((d) => {
     const c = d.cotizaciones.slice(0, 6);
-    $('cots').innerHTML = c.length ? c.map((x) => `<a class="it" href="/cotizador.html#n${x.id}"><span>N° ${esc(x.numero)} · ${esc(x.cliente_empresa || 'Sin cliente')}<small>${DEP[x.departamento] || ''} · ${esc(fecha(x.creado_en))}${x.creado_por ? ' · ' + esc(x.creado_por) : ''}</small></span><span class="r">${clp(x.total)}</span></a>`).join('')
+    $('cots').innerHTML = c.length ? c.map((x) => `<a class="it" href="cotizador.html#n${x.id}"><span>N° ${esc(x.numero)} · ${esc(x.cliente_empresa || 'Sin cliente')}<small>${DEP[x.departamento] || ''} · ${esc(fecha(x.creado_en))}${x.creado_por ? ' · ' + esc(x.creado_por) : ''}</small></span><span class="r">${clp(x.total)}</span></a>`).join('')
       : '<p class="empty">Todavía no hay cotizaciones. La primera parte en el N° 122.</p>';
   }).catch(() => { $('cots').innerHTML = '<p class="empty">No se pudieron cargar.</p>'; });
 
@@ -62,14 +66,16 @@
     const map = new Map(d.insumos.map((i) => [i.id, i])), out = [];
     for (const p of d.productos) {
       const c = CALC.costear(p, map, d.ajustes);
-      if (c.incompleto) out.push([2, p.nombre, 'Le falta el precio de algún insumo o no tiene receta', '', '/costeo.html']);
-      else if (c.margenReal < c.margen - 0.5) out.push([1, p.nombre, `${DEP[p.departamento]} · se vende a ${clp(c.venta.bruto)}, sugerido ${clp(c.sugerido.bruto)}`, Math.round(c.margenReal) + ' % margen', '/costeo.html']);
+      if (c.incompleto) out.push([2, p.nombre, 'Le falta el precio de algún insumo o no tiene receta', '', 'costeo.html']);
+      else if (c.margenReal < c.margen - 0.5) out.push([1, p.nombre, `${DEP[p.departamento]} · se vende a ${clp(c.venta.bruto)}, sugerido ${clp(c.sugerido.bruto)}`, Math.round(c.margenReal) + ' % margen', 'costeo.html']);
     }
     for (const i of d.insumos) {
       const dias = Math.floor((Date.now() - new Date(String(i.actualizado_en).replace(' ', 'T'))) / 864e5);
-      if (!(i.compra_precio > 0)) out.push([2, i.nombre, 'Insumo sin precio', '', '/costeo.html#insumos']);
-      else if (dias > 120) out.push([0, i.nombre, `Precio del insumo sin actualizar hace ${Math.round(dias / 30)} meses`, '', '/costeo.html#insumos']);
+      if (!(i.compra_precio > 0)) out.push([2, i.nombre, 'Insumo sin precio', '', 'costeo.html#insumos']);
+      else if (dias > 120) out.push([0, i.nombre, `Precio del insumo sin actualizar hace ${Math.round(dias / 30)} meses`, '', 'costeo.html#insumos']);
     }
+    let ult = 0; try { ult = Number(localStorage.getItem('myo_ultimo_respaldo')) || 0; } catch (e) { /* sin almacenamiento */ }
+    if ((d.productos.length || d.insumos.length) && Date.now() - ult > 30 * 864e5) out.push([3, ult ? 'Respaldo pendiente' : 'Aún no descargas un respaldo', 'Tus datos viven solo en este dispositivo: descarga una copia', '', 'datos.html']);
     out.sort((a, b) => b[0] - a[0]);
     $('rev').innerHTML = out.length ? out.slice(0, 8).map(([, n, t, r, href]) => `<a class="it" href="${href}"><span>${esc(n)}<small>${esc(t)}</small></span><span class="r bad">${esc(r)}</span></a>`).join('')
       : (d.productos.length ? '<p class="empty">Todo en orden: los productos cumplen su margen y los insumos tienen precio.</p>' : '<p class="empty">Cuando costees productos, acá aparecerán los que venden bajo su margen o tienen insumos sin precio.</p>');
