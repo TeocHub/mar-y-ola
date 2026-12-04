@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingresar · Mar y Ola</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+body{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(120% 80% at 50% 0%,var(--goldsoft),var(--bg) 60%)}
+.box{width:min(400px,100%);display:grid;gap:16px;text-align:center}
+.box img{width:120px;height:120px;border-radius:50%;margin:auto;background:#fff;box-shadow:0 12px 30px -14px #b08d4a99}
+.box h1{font-size:32px;color:var(--teal)}
+.box p{margin:0;color:var(--soft)}
+form{display:grid;gap:14px;text-align:left;margin-top:6px}
+.err{color:var(--bad);font-size:15px;min-height:1.4em;margin:0}
+</style>
+</head>
+<body>
+<main class="box">
+  <img src="/img/logo.jpg" alt="Mar y Ola">
+  <h1 id="titulo">Taller Mar y Ola</h1>
+  <p id="sub">Cotizaciones y costeo de Candelería y Decoarte.</p>
+  <form id="f" novalidate>
+    <label id="nombreL" hidden>Tu nombre<input id="nombre" autocomplete="name"></label>
+    <label>Correo<input id="email" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="primary" id="btn">Ingresar</button>
+  </form>
+</main>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  let setup = false;
+  fetch('/api/auth/sesion').then((r) => r.json()).then((d) => {
+    if (d.usuario) { location.href = '/'; return; }
+    if (d.requiere_setup) {
+      setup = true;
+      $('titulo').textContent = 'Crea la primera cuenta';
+      $('sub').textContent = 'Todavía no hay ninguna cuenta. La que crees ahora tendrá acceso completo; después puedes sumar a la otra dueña desde «Cuentas».';
+      $('nombreL').hidden = false; $('btn').textContent = 'Crear cuenta e ingresar';
+      $('password').autocomplete = 'new-password'; $('nombre').focus();
+    } else $('email').focus();
+  }).catch(() => {});
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('err').textContent = ''; $('btn').disabled = true;
+    const body = { email: $('email').value, password: $('password').value };
+    if (setup) body.nombre = $('nombre').value;
+    try {
+      const r = await fetch(setup ? '/api/auth/setup' : '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || 'No se pudo ingresar.');
+      location.href = '/';
+    } catch (er) { $('err').textContent = er.message; $('btn').disabled = false; }
+  });
+}
+</script>
+</body>
+</html>
