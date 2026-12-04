@@ -53,3 +53,12 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--teal
 dialog{border:0;border-radius:22px;padding:0;width:min(980px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px -20px #0008}
 dialog::backdrop{background:#0f2422aa}
 @media(max-width:600px){dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0;margin:0}}
+
+/* En el teléfono la barra queda en una sola fila que se desliza de lado. */
+@media(max-width:600px){
+  .nav{flex-wrap:nowrap;gap:4px;padding:8px 12px}
+  .nav .mark{margin-right:0}.nav .mark b{display:none}
+  .nav .links{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .nav .links::-webkit-scrollbar{display:none}
+  .nav .links a{white-space:nowrap;padding:8px 10px}
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Respaldo · Mar y Ola</title>
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f4c4a">
+<link rel="apple-touch-icon" href="img/icono-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.page{max-width:900px}
+h1{font-size:clamp(30px,4vw,42px);color:var(--teal);margin-bottom:8px}
+.lead{color:var(--soft);margin:0 0 24px;max-width:62ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font:600 30px Fraunces,Georgia,serif;color:var(--teal)}
+.stat span{font-size:14px;color:var(--soft)}
+.card h2{font-size:21px;color:var(--teal);margin-bottom:8px}
+.card+.card{margin-top:16px}
+.card p{margin:0 0 14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{flex:1 1 240px}
+.pick{position:relative;overflow:hidden}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Respaldo</h1>
+  <p class="lead">Todo lo que cargas (insumos, recetas, cotizaciones y fotos) queda guardado solo en este dispositivo y en este navegador, sin internet ni servidor. Descarga un respaldo de vez en cuando, y úsalo para pasar tus datos a otro equipo.</p>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2>Descargar respaldo</h2>
+    <p>Un archivo con todo. Guárdalo en Drive, en el correo o donde prefieras.</p>
+    <button class="primary" id="exp">Descargar respaldo</button>
+  </section>
+
+  <section class="card">
+    <h2>Recuperar un respaldo</h2>
+    <p>Reemplaza lo que hay en este dispositivo por lo que trae el archivo. Si ya tienes datos aquí, descarga primero un respaldo de ellos.</p>
+    <label class="btn pick">Elegir archivo de respaldo<input type="file" id="imp" accept=".json,application/json"></label>
+  </section>
+
+  <section class="card">
+    <h2>Tu nombre</h2>
+    <p>Opcional. Aparece en el saludo y como autora de las cotizaciones del historial.</p>
+    <div class="row"><label>Nombre<input id="nombre" autocomplete="name"></label><button id="guardarNombre">Guardar</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Tenerla como app</h2>
+    <p>En la tablet o el teléfono, abre el menú del navegador y elige «Agregar a pantalla de inicio» (en iPhone o iPad: botón Compartir, luego «Agregar a inicio»). Se abre como una app y funciona sin conexión.</p>
+  </section>
+</main>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script>
+{
+  const { toast } = window.MYO;
+  const $ = (id) => document.getElementById(id);
+  const mb = (b) => (b == null ? '—' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + ' MB');
+
+  async function stats() {
+    const r = await STORE.resumenDatos();
+    $('stats').innerHTML = [[r.cotizaciones, 'cotizaciones'], [r.productos, 'productos costeados'], [r.insumos, 'insumos'], [mb(r.uso), 'usados en el dispositivo']]
+      .map(([v, t]) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('');
+  }
+
+  $('exp').addEventListener('click', async () => {
+    try {
+      const data = await STORE.exportar();
+      const d = new Date(), p = (n) => String(n).padStart(2, '0');
+      const name = `respaldo-mar-y-ola-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      try { localStorage.setItem('myo_ultimo_respaldo', String(Date.now())); } catch (e) { /* opcional */ }
+      toast('Respaldo descargado: ' + name);
+    } catch (er) { toast('No se pudo crear el respaldo: ' + er.message); }
+  });
+
+  $('imp').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      if (!confirm('¿Reemplazar los datos de este dispositivo por los del respaldo del ' + (obj.exportado || 'archivo') + '?')) return;
+      await STORE.importar(obj); await stats(); toast('Respaldo recuperado.');
+    } catch (er) { toast(er instanceof SyntaxError ? 'Ese archivo no es un respaldo válido.' : er.message); }
+  });
+
+  try { $('nombre').value = localStorage.getItem('myo_nombre') || ''; } catch (e) { /* sin almacenamiento */ }
+  $('guardarNombre').addEventListener('click', () => {
+    try { localStorage.setItem('myo_nombre', $('nombre').value.trim()); toast('Nombre guardado.'); } catch (e) { toast('Este navegador no permite guardarlo.'); }
+  });
+
+  stats().catch((er) => { $('stats').innerHTML = '<p class="empty">' + er.message + '</p>'; });
+}
+</script>
+</body>
+</html>
